@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>麻將戰績</title>
+<script>
+  // 在畫面繪製前套用主題，避免閃爍
+  try { const t = localStorage.getItem('mj-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+:root {
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --accent: #257de0; --accent-ink: #ffffff;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23666666' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --pos: #ec4647;  /* 正分（台灣習慣：紅色 = 贏） */
+  --neg: #257de0;  /* 負分 */
+  --pos-text: #c62828; --neg-text: #1565c0;
+  --danger: #c62828; --ok: #006c10;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --accent: #338ced; --pos: #eb6263; --neg: #338ced;
+    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%239c9c9c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --pos-text: #ff8a80; --neg-text: #82b1ff; --danger: #ff8a80; --ok: #53c556;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --accent: #338ced; --pos: #eb6263; --neg: #338ced;
+    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%239c9c9c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --pos-text: #ff8a80; --neg-text: #82b1ff; --danger: #ff8a80; --ok: #53c556;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 4px 0; }
+.theme-btn { border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.demo { font-size: 12px; color: var(--ink-2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; }
+nav { display: flex; gap: 4px; margin: 12px 0; overflow-x: auto; }
+nav a { padding: 8px 14px; border-radius: 8px; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+nav a.active { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.card { background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--border); padding: 16px; margin-bottom: 16px; }
+.card h2 { font-size: 16px; margin: 0 0 12px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.spacer { flex: 1; }
+button, select, input { font: inherit; color: inherit; }
+button { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button:hover { background: var(--page); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+button.primary:disabled { opacity: .5; cursor: not-allowed; }
+button.danger { color: var(--danger); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 6px 12px; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+select, input { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+select {
+  -webkit-appearance: none; appearance: none; padding: 6px 34px 6px 10px; cursor: pointer;
+  background-image: var(--chev); background-position: right 12px center;
+  background-size: 12px 12px; background-repeat: no-repeat;
+}
+.filters { display: flex; flex-direction: column; gap: 8px; }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.presets button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.range-label { color: var(--ink-2); font-size: 13px; }
+.daterange { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; max-width: 420px; }
+.daterange input { width: 100%; padding: 6px 4px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 500; font-size: 13px; cursor: pointer; user-select: none; }
+th.nosort { cursor: default; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+th.sorted::after { content: " ▾"; }
+td a { color: var(--accent); text-decoration: none; }
+.pos { color: var(--pos-text); } .neg { color: var(--neg-text); }
+.muted { color: var(--ink-2); font-size: 13px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--border); padding: 12px 14px; }
+.kpi .k { font-size: 13px; color: var(--ink-2); }
+.kpi .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart-box { position: relative; }
+.pager { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 12px; }
+.game { padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.game:last-child { border-bottom: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.hist { padding: 12px 0; border-bottom: 1px solid var(--grid); }
+.hist:last-of-type { border-bottom: 0; }
+.hist-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.hist-date { font-weight: 600; font-variant-numeric: tabular-nums; }
+.hist-score { text-align: right; font-variant-numeric: tabular-nums; }
+.hist-score .big { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.hist .chips .chip { font-size: 13px; }
+.rank.r1 { color: var(--ink); font-weight: 600; }
+.rk { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--grid); color: inherit; text-decoration: none; }
+.rk:last-of-type { border-bottom: 0; }
+.rk-no { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-2); background: var(--page); }
+.rk-no.n1 { background: #f2a600; color: #0b0b0b; }
+.rk-no.n2 { background: #b8bec6; color: #0b0b0b; }
+.rk-no.n3 { background: #c98a5a; color: #0b0b0b; }
+.rk-name { font-weight: 600; font-size: 16px; }
+.rk-val { text-align: right; font-variant-numeric: tabular-nums; }
+.rk-val .big { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.55);
+  display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade .15s ease-out; }
+.modal { width: 100%; max-width: 360px; background: var(--surface); border-radius: 16px; padding: 22px 20px 18px;
+  box-shadow: 0 0 0 1px var(--border), 0 16px 40px rgba(0,0,0,.35); animation: pop .15s ease-out; }
+.modal h3 { margin: 0 0 6px; font-size: 18px; }
+.modal-msg { margin: 0 0 4px; color: var(--ink-2); white-space: pre-line; font-size: 14px; }
+.modal-in { width: 100%; margin-top: 12px; padding: 10px 12px; font-size: 16px; border-radius: 10px; }
+.modal-in:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.modal-err { min-height: 18px; margin-top: 6px; font-size: 13px; color: var(--danger); }
+.modal-actions { display: flex; gap: 8px; margin-top: 14px; }
+.modal-actions button { flex: 1; padding: 10px 0; border-radius: 10px; font-weight: 600; }
+button.danger-fill { background: #d32f2f; color: #fff; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(.96); } }
+.xfer { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--page); box-shadow: 0 0 0 1px var(--border); }
+.xfer-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--grid); font-size: 16px; font-variant-numeric: tabular-nums; }
+.xfer .row + .xfer-row { margin-top: 8px; }
+.xfer-arrow { color: var(--ink-2); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-grid label, .entry label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.entry { display: grid; grid-template-columns: 1fr 150px; gap: 8px; margin-top: 10px; }
+.score-in { display: flex; gap: 4px; }
+.score-in input { flex: 1; width: 100%; text-align: right; }
+.score-in button { padding: 6px 10px; }
+.sum { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sum.bad { color: var(--danger); } .sum.good { color: var(--ok); }
+.msg { margin-top: 10px; font-size: 14px; }
+.msg.err { color: var(--danger); } .msg.ok { color: var(--ok); }
+.empty { text-align: center; color: var(--ink-2); padding: 32px 0; }
+.loading { text-align: center; color: var(--ink-2); padding: 48px 0; }
+@media (max-width: 560px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .entry { grid-template-columns: 1fr 130px; }
+  .kpi .v { font-size: 22px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🀄 麻將戰績</h1>
+    <div class="row">
+      <span id="demoBadge" class="demo" hidden>示範模式（資料只存在這台裝置）</span>
+      <button id="themeBtn" class="theme-btn" type="button"></button>
+    </div>
+  </header>
+  <nav id="nav">
+    <a href="#overview" data-tab="overview">總覽</a>
+    <a href="#player" data-tab="player">個人</a>
+    <a href="#games" data-tab="games">對局紀錄</a>
+    <a href="#add" data-tab="add">＋ 記錄一場</a>
+  </nav>
+
+  <section id="filterCard" class="card filters">
+    <div class="presets" id="presets"></div>
+    <div class="daterange">
+      <input type="date" id="from" aria-label="開始日期"><span>～</span>
+      <input type="date" id="to" aria-label="結束日期">
+    </div>
+    <span class="range-label" id="rangeLabel"></span>
+  </section>
+
+  <main id="main"><div class="loading">載入中…</div></main>
+</div>
+
+<script>
+// ======== 設定 ========
+// 部署 Apps Script 後，把網頁應用程式網址貼在這裡；留空 = 示範模式
+const API_URL = 'https://script.google.com/macros/s/AKfycbyBPJ5waxbu7PepkMSvS2UJYu2qRgqPhZlMaKiEnMBySSSztDGj4UW57TEsEDMWflLI/exec';
+const PAGE_SIZE = 10;
+
+// ======== 狀態 ========
+const state = {
+  players: [], records: [],
+  from: '', to: '', preset: 'all',
+  ovSort: 'total',
+  player: '', trend: 'monthly', pPage: 1, gPage: 1,
+  editing: null,
+};
+const charts = {};
+
+// ======== 工具 ========
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fmt = (n, d = 1) => (n == null || !isFinite(n)) ? '–' : Number(n).toLocaleString('zh-TW', { maximumFractionDigits: d });
+const sfmt = (n, d = 1) => (n == null || !isFinite(n)) ? '–' : (n > 0 ? '+' : '') + fmt(n, d);
+const pct = n => (n == null || !isFinite(n)) ? '–' : Math.round(n * 100) + '%';
+const cls = n => n > 0 ? 'pos' : n < 0 ? 'neg' : '';
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+};
+
+// ======== API ========
+const api = {
+  async list() {
+    if (!API_URL) return demo.list();
+    const r = await fetch(API_URL + '?action=list');
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    return j;
+  },
+  async post(body) {
+    if (!API_URL) return demo.post(body);
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 避免 CORS 預檢
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    return j;
+  },
+};
+
+// 示範模式：產生假資料，寫入存在 localStorage
+const demo = {
+  data: null,
+  load() {
+    if (this.data) return this.data;
+    const saved = store.get('mj-demo');
+    if (saved) { try { return (this.data = JSON.parse(saved)); } catch (_) {} }
+    const players = ['阿明', '小華', '大雄', '靜香', '胖虎', '小美'];
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const skill = { 阿明: 60, 小華: 20, 大雄: -50, 靜香: 30, 胖虎: -10, 小美: -40 };
+    const records = []; const d = new Date(); d.setMonth(d.getMonth() - 10);
+    for (let g = 0; g < 70; g++) {
+      d.setDate(d.getDate() + 1 + Math.floor(rnd() * 8));
+      if (d > new Date()) break;
+      const table = [...players].sort(() => rnd() - .5).slice(0, 4);
+      const rounds = [4, 4, 8, 4, 12][Math.floor(rnd() * 5)];
+      let scores = table.map(p => Math.round((rnd() - .5) * 400 * rounds / 4 + skill[p] * rounds / 4) * 10);
+      const s = scores.reduce((a, b) => a + b, 0); scores[3] -= s;
+      const id = 'demo-' + g;
+      table.forEach((p, i) => records.push({ game_id: id, date: ymd(d), player: p, rounds, score: scores[i] }));
+    }
+    return (this.data = { players, records });
+  },
+  save() { store.set('mj-demo', JSON.stringify(this.data)); },
+  async list() { const d = this.load(); return { ok: true, players: [...d.players], records: d.records.map(r => ({ ...r })) }; },
+  async post(b) {
+    const d = this.load();
+    if (b.action === 'renamePlayer') {
+      const exists = d.players.includes(b.to);
+      if (exists && !b.merge) throw new Error(`名稱「${b.to}」已存在`);
+      if (exists) {
+        const ids = new Set(d.records.filter(r => r.player === b.from).map(r => r.game_id));
+        if (d.records.some(r => r.player === b.to && ids.has(r.game_id))) throw new Error(`「${b.from}」和「${b.to}」曾同桌，無法合併`);
+      }
+      d.records.forEach(r => { if (r.player === b.from) r.player = b.to; });
+      d.players = exists ? d.players.filter(p => p !== b.from) : d.players.map(p => p === b.from ? b.to : p);
+      if (!d.players.includes(b.to)) d.players.push(b.to);
+      this.save(); return { ok: true };
+    }
+    if (b.action === 'deleteGame' || b.action === 'updateGame') d.records = d.records.filter(r => r.game_id !== b.game_id);
+    if (b.action === 'addGame' || b.action === 'updateGame') {
+      const id = b.game_id || 'demo-' + Date.now();
+      b.entries.forEach(e => {
+        if (!d.players.includes(e.player)) d.players.push(e.player);
+        d.records.push({ game_id: id, date: b.date, player: e.player, rounds: Number(b.rounds), score: Number(e.score) });
+      });
+    }
+    this.save(); return { ok: true };
+  },
+};
+
+// ======== 資料計算 ========
+function allGames() {
+  const map = new Map();
+  for (const r of state.records) {
+    if (!map.has(r.game_id)) map.set(r.game_id, { id: r.game_id, date: r.date, rounds: r.rounds, entries: [] });
+    map.get(r.game_id).entries.push({ player: r.player, score: r.score });
+  }
+  const games = [...map.values()];
+  for (const g of games) {
+    for (const e of g.entries) e.rank = 1 + g.entries.filter(o => o.score > e.score).length;
+    g.entries.sort((a, b) => b.score - a.score);
+  }
+  return games.sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
+}
+function inRange(date) { return (!state.from || date >= state.from) && (!state.to || date <= state.to); }
+function filteredGames() { return allGames().filter(g => inRange(g.date)); }
+
+function computeStats(games) {
+  const m = new Map();
+  for (const g of games) for (const e of g.entries) {
+    if (!m.has(e.player)) m.set(e.player, { player: e.player, games: 0, rounds: 0, total: 0, wins: 0, firsts: 0, rankSum: 0 });
+    const s = m.get(e.player);
+    s.games++; s.rounds += g.rounds; s.total += e.score; s.rankSum += e.rank;
+    if (e.score > 0) s.wins++;
+    if (e.rank === 1) s.firsts++;
+  }
+  return [...m.values()].map(s => ({
+    ...s,
+    avgGame: s.total / s.games,
+    perRound: s.rounds ? s.total / s.rounds : 0,   // 期間總分 ÷ 期間總圈數
+    winRate: s.wins / s.games,
+    firstRate: s.firsts / s.games,
+    avgRank: s.rankSum / s.games,
+  }));
+}
+
+// ======== 日期篩選 ========
+const PRESETS = [
+  ['month', '本月'], ['lastMonth', '上月'], ['quarter', '本季'], ['year', '今年'], ['all', '全部'],
+];
+function presetRange(key) {
+  const t = new Date(), y = t.getFullYear(), m = t.getMonth();
+  switch (key) {
+    case 'month': return [ymd(new Date(y, m, 1)), ymd(new Date(y, m + 1, 0))];
+    case 'lastMonth': return [ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))];
+    case 'quarter': { const q = Math.floor(m / 3) * 3; return [ymd(new Date(y, q, 1)), ymd(new Date(y, q + 3, 0))]; }
+    case 'year': return [`${y}-01-01`, `${y}-12-31`];
+    default: return ['', ''];
+  }
+}
+function setPreset(key) {
+  state.preset = key;
+  [state.from, state.to] = presetRange(key);
+  state.pPage = state.gPage = 1;
+  renderFilters(); render();
+}
+function renderFilters() {
+  $('#presets').innerHTML = PRESETS.map(([k, l]) =>
+    `<button data-preset="${k}" class="${state.preset === k ? 'on' : ''}">${l}</button>`).join('');
+  $('#from').value = state.from; $('#to').value = state.to;
+  const n = filteredGames().length;
+  $('#rangeLabel').textContent = `共 ${n} 場`;
+}
+$('#presets').addEventListener('click', e => { const k = e.target.dataset.preset; if (k) setPreset(k); });
+['from', 'to'].forEach(id => $('#' + id).addEventListener('change', e => {
+  state[id] = e.target.value; state.preset = 'custom'; state.pPage = state.gPage = 1;
+  renderFilters(); render();
+}));
+
+// ======== 路由 ========
+function route() {
+  const [tab, arg] = decodeURIComponent(location.hash.slice(1)).split('/');
+  return { tab: tab || 'overview', arg };
+}
+window.addEventListener('hashchange', () => { const { tab, arg } = route(); if (tab === 'player' && arg) state.player = arg; state.pPage = 1; render(); });
+
+// ======== 圖表 ========
+function destroyCharts() { for (const k in charts) { charts[k].destroy(); delete charts[k]; } }
+function chartBase() {
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.color = css('--ink-2');
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false }, tooltip: { displayColors: false } },
+  };
+}
+
+// ======== 頁面：總覽 ========
+const SORTS = {
+  total: ['累計分數', s => sfmt(s.total, 0)],
+  perRound: ['每圈平均分', s => sfmt(s.perRound)],
+  avgGame: ['場均分數', s => sfmt(s.avgGame)],
+  winRate: ['勝率', s => pct(s.winRate)],
+  avgRank: ['平均名次', s => fmt(s.avgRank, 2)],
+};
+function renderOverview(main) {
+  const stats = computeStats(filteredGames());
+  if (!stats.length) { main.innerHTML = `<div class="card empty">這段期間沒有對局紀錄</div>`; return; }
+  const key = SORTS[state.ovSort] ? state.ovSort : 'total';
+  stats.sort((a, b) => key === 'avgRank' ? a[key] - b[key] : b[key] - a[key]);
+  const signed = ['total', 'perRound', 'avgGame'].includes(key);
+  main.innerHTML = `<div class="card">
+    <div class="row" style="margin-bottom:4px"><h2 style="margin:0">排行榜</h2><span class="spacer"></span>
+      <select id="sortSel" aria-label="排序依據">${Object.entries(SORTS).map(([k, [l]]) =>
+        `<option value="${k}" ${k === key ? 'selected' : ''}>依${l}</option>`).join('')}</select></div>
+    ${stats.map((s, i) => `<a class="rk" href="#player/${encodeURIComponent(s.player)}">
+      <div class="rk-no n${i + 1}">${i + 1}</div>
+      <div class="rk-main">
+        <div class="rk-name">${esc(s.player)}</div>
+        <div class="muted">${s.games} 場・${s.rounds} 圈・勝率 ${pct(s.winRate)}</div>
+      </div>
+      <div class="rk-val">
+        <div class="big ${signed ? cls(s[key]) : ''}">${SORTS[key][1](s)}</div>
+        <div class="muted">${key === 'perRound'
+          ? `累計 <span class="${cls(s.total)}">${sfmt(s.total, 0)}</span>`
+          : `每圈 <span class="${cls(s.perRound)}">${sfmt(s.perRound)}</span>`}</div>
+      </div>
+    </a>`).join('')}
+    <div class="muted" style="margin-top:8px">勝率 = 該場分數為正的比例。點玩家可查看個人頁面。</div>
+  </div>`;
+  $('#sortSel').onchange = e => { state.ovSort = e.target.value; render(); };
+}
+
+// ======== 頁面：個人 ========
+function renderPlayer(main) {
+  const games = filteredGames();
+  const names = [...new Set([...state.players, ...state.records.map(r => r.player)])];
+  if (!state.player || !names.includes(state.player)) {
+    const st = computeStats(games).sort((a, b) => b.total - a.total);
+    state.player = st[0]?.player || names[0] || '';
+  }
+  const p = state.player;
+  const mine = games.filter(g => g.entries.some(e => e.player === p));
+  const s = computeStats(mine).find(x => x.player === p);
+
+  main.innerHTML = `
+    <div class="card row">
+      <h2 style="margin:0">玩家</h2>
+      <select id="pSel">${names.map(n => `<option ${n === p ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <span class="spacer"></span>
+      ${p ? '<button id="pRename">改名</button>' : ''}
+    </div>
+    ${!s ? `<div class="card empty">${esc(p)} 在這段期間沒有對局紀錄</div>` : `
+    <div class="kpis" style="margin-bottom:16px">
+      ${kpi('勝率', pct(s.winRate))}${kpi('平均名次', fmt(s.avgRank, 2))}
+      ${kpi('場均分數', sfmt(s.avgGame), cls(s.avgGame))}${kpi('總圈數', fmt(s.rounds, 0))}
+      ${kpi('累計分數', sfmt(s.total, 0), cls(s.total))}${kpi('每圈平均分', sfmt(s.perRound), cls(s.perRound))}
+      ${kpi('第一名率', pct(s.firstRate))}${kpi('總場數', fmt(s.games, 0))}
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px"><h2 style="margin:0">月度趨勢</h2><span class="spacer"></span>
+        <div class="seg"><button data-trend="monthly" class="${state.trend === 'monthly' ? 'on' : ''}">每月分數</button><button data-trend="cumulative" class="${state.trend === 'cumulative' ? 'on' : ''}">累計走勢</button></div>
+      </div>
+      <div class="chart-box" style="height:260px"><canvas id="trendChart" aria-label="月度趨勢圖"></canvas></div>
+    </div>
+    <div class="card"><h2>歷史對局</h2><div id="pHist"></div></div>`}`;
+
+  $('#pSel').onchange = e => { location.hash = 'player/' + encodeURIComponent(e.target.value); };
+  if (p) $('#pRename').onclick = () => renamePlayer(p, names);
+  if (!s) return;
+  main.querySelectorAll('[data-trend]').forEach(b => b.onclick = () => { state.trend = b.dataset.trend; render(); });
+
+  // 月度資料
+  const byMonth = new Map();
+  for (const g of [...mine].reverse()) {
+    const k = g.date.slice(0, 7), e = g.entries.find(x => x.player === p);
+    const m = byMonth.get(k) || { score: 0, games: 0, rounds: 0 };
+    m.score += e.score; m.games++; m.rounds += g.rounds; byMonth.set(k, m);
+  }
+  const months = [...byMonth.keys()].sort();
+  let acc = 0; const cum = months.map(k => (acc += byMonth.get(k).score));
+  const monthly = months.map(k => byMonth.get(k).score);
+  const base = chartBase();
+  const isM = state.trend === 'monthly';
+  const vals = isM ? monthly : cum;
+  charts.trend = new Chart($('#trendChart'), {
+    type: isM ? 'bar' : 'line',
+    data: { labels: months, datasets: [isM ? {
+      label: '每月分數', data: vals, backgroundColor: vals.map(v => v >= 0 ? css('--pos') : css('--neg')),
+      borderRadius: 4, borderSkipped: 'start', maxBarThickness: 40,
+    } : {
+      label: '累計分數', data: vals, borderColor: css('--accent'), backgroundColor: css('--accent'),
+      borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, tension: 0,
+    }] },
+    options: { ...base,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { ...base.plugins, tooltip: { ...base.plugins.tooltip, callbacks: {
+        label: c => `${isM ? '當月' : '累計'}：${sfmt(c.raw, 0)}`,
+        afterLabel: c => { const m = byMonth.get(months[c.dataIndex]); return `當月 ${m.games} 場・${m.rounds} 圈・每圈 ${sfmt(m.score / m.rounds)}`; },
+      } } },
+      scales: {
+        x: { grid: { display: false }, border: { color: css('--axis') } },
+        y: { grid: { color: c => c.tick.value === 0 ? css('--axis') : css('--grid') }, border: { display: false } },
+      } },
+  });
+
+  // 歷史分頁
+  const pages = Math.max(1, Math.ceil(mine.length / PAGE_SIZE));
+  state.pPage = Math.min(state.pPage, pages);
+  const rows = mine.slice((state.pPage - 1) * PAGE_SIZE, state.pPage * PAGE_SIZE);
+  $('#pHist').innerHTML = rows.map(g => { const e = g.entries.find(x => x.player === p); return `<div class="hist">
+      <div class="hist-top">
+        <div><div class="hist-date">${g.date}</div>
+          <div class="muted">${g.rounds} 圈・<span class="rank r${e.rank}">第 ${e.rank} 名</span></div></div>
+        <div class="hist-score"><div class="big ${cls(e.score)}">${sfmt(e.score, 0)}</div>
+          <div class="muted">每圈 <span class="${cls(e.score)}">${sfmt(e.score / g.rounds)}</span></div></div>
+      </div>
+      <div class="chips">${g.entries.filter(x => x.player !== p).map(x =>
+        `<span class="chip">${esc(x.player)} <span class="${cls(x.score)}">${sfmt(x.score, 0)}</span></span>`).join('')}</div>
+    </div>`; }).join('') + pager(state.pPage, pages, 'p');
+  bindPager('p');
+}
+const kpi = (k, v, c = '') => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`;
+const pager = (cur, pages, id) => pages <= 1 ? '' :
+  `<div class="pager"><button data-pg="${id}" data-to="${cur - 1}" ${cur <= 1 ? 'disabled' : ''}>‹ 上一頁</button>
+   <span class="muted">${cur} / ${pages}</span>
+   <button data-pg="${id}" data-to="${cur + 1}" ${cur >= pages ? 'disabled' : ''}>下一頁 ›</button></div>`;
+function bindPager(id) {
+  document.querySelectorAll(`[data-pg="${id}"]`).forEach(b => b.onclick = () => { state[id + 'Page'] = Number(b.dataset.to); render(); });
+}
+
+// ======== 頁面：對局紀錄 ========
+function renderGames(main) {
+  const games = filteredGames();
+  if (!games.length) { main.innerHTML = `<div class="card empty">這段期間沒有對局紀錄</div>`; return; }
+  const pages = Math.ceil(games.length / PAGE_SIZE);
+  state.gPage = Math.min(state.gPage, pages);
+  const rows = games.slice((state.gPage - 1) * PAGE_SIZE, state.gPage * PAGE_SIZE);
+  main.innerHTML = `<div class="card"><h2>對局紀錄</h2>
+    ${rows.map(g => `<div class="game">
+      <div class="row"><strong>${g.date}</strong><span class="muted">${g.rounds} 圈</span><span class="spacer"></span>
+        <button data-edit="${esc(g.id)}">修改</button><button class="danger" data-del="${esc(g.id)}">刪除</button></div>
+      <div class="chips">${g.entries.map(e => `<span class="chip">${esc(e.player)} <span class="${cls(e.score)}">${sfmt(e.score, 0)}</span></span>`).join('')}</div>
+    </div>`).join('')}
+    ${pager(state.gPage, pages, 'g')}</div>`;
+  bindPager('g');
+  main.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+    state.editing = games.find(g => g.id === b.dataset.edit); location.hash = 'add';
+  });
+  main.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const g = games.find(x => x.id === b.dataset.del);
+    const yes = await dialog({
+      title: '刪除這場？', okText: '刪除', danger: true,
+      message: `${g.date}・${g.rounds} 圈\n${g.entries.map(e => `${e.player} ${sfmt(e.score, 0)}`).join('、')}`,
+    });
+    if (!yes) return;
+    b.disabled = true;
+    try { await api.post({ action: 'deleteGame', game_id: g.id }); await reload(); }
+    catch (err) { notify('刪除失敗', err.message); b.disabled = false; }
+  });
+}
+// 自訂對話框：取代 prompt / confirm / alert
+// 回傳：有 input 時回傳字串、無 input 時回傳 true；取消回傳 null
+function dialog({ title, message = '', input = null, type = 'text', placeholder = '',
+  okText = '確定', cancelText = '取消', danger = false, validate = null }) {
+  return new Promise(resolve => {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+      <h3></h3><p class="modal-msg"></p>
+      ${input != null ? `<input class="modal-in" type="${type}" autocomplete="off"><div class="modal-err"></div>` : ''}
+      <div class="modal-actions">
+        ${cancelText ? '<button type="button" class="m-cancel"></button>' : ''}
+        <button type="button" class="m-ok primary ${danger ? 'danger-fill' : ''}"></button>
+      </div></div>`;
+    bg.querySelector('h3').textContent = title;
+    const msg = bg.querySelector('.modal-msg');
+    if (message) msg.textContent = message; else msg.remove();
+    bg.querySelector('.m-ok').textContent = okText;
+    if (cancelText) bg.querySelector('.m-cancel').textContent = cancelText;
+    const inp = bg.querySelector('.modal-in');
+    if (inp) { inp.value = input; inp.placeholder = placeholder; }
+
+    const close = v => { document.removeEventListener('keydown', onKey); bg.remove(); resolve(v); };
+    const ok = () => {
+      if (!inp) return close(true);
+      const err = validate ? validate(inp.value) : '';
+      if (err) { bg.querySelector('.modal-err').textContent = err; inp.focus(); return; }
+      close(inp.value);
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') close(null);
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok(); }
+    };
+    bg.querySelector('.m-ok').onclick = ok;
+    if (cancelText) bg.querySelector('.m-cancel').onclick = () => close(null);
+    bg.addEventListener('click', e => { if (e.target === bg) close(null); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(bg);
+    if (inp) { inp.focus(); inp.select(); } else bg.querySelector('.m-ok').focus();
+  });
+}
+const notify = (title, message) => dialog({ title, message, okText: '知道了', cancelText: null });
+
+async function renamePlayer(from, names) {
+  let to = await dialog({
+    title: '改名', message: `目前名稱：${from}`, input: from, placeholder: '輸入新名字',
+    okText: '確定改名', validate: v => v.trim() ? '' : '名稱不可空白',
+  });
+  if (to == null) return;
+  to = to.trim();
+  if (to === from) return;
+  let merge = false;
+  if (names.includes(to)) {
+    const yes = await dialog({
+      title: '合併玩家？',
+      message: `「${to}」已經存在。\n要把「${from}」的所有戰績合併到「${to}」嗎？\n合併後無法自動復原。`,
+      okText: '合併', danger: true,
+    });
+    if (!yes) return;
+    merge = true;
+  }
+  try {
+    await api.post({ action: 'renamePlayer', from, to, merge });
+    await reload();
+    state.player = to;
+    location.hash = 'player/' + encodeURIComponent(to);
+    render();
+  } catch (err) {
+    notify('改名失敗', err.message);
+  }
+}
+
+// ======== 頁面：記錄一場 ========
+function renderAdd(main) {
+  const ed = state.editing;
+  const names = [...new Set([...state.players, ...state.records.map(r => r.player)])];
+  const entries = ed ? ed.entries.map(e => ({ ...e })) : [];
+  while (entries.length < 4) entries.push({ player: '', score: '' });
+  main.innerHTML = `<div class="card">
+    <h2>${ed ? '修改對局' : '記錄一場'}</h2>
+    <div class="form-grid">
+      <label>日期<input type="date" id="fDate" value="${ed ? ed.date : ymd(new Date())}"></label>
+      <label>圈數<input type="number" id="fRounds" min="1" step="1" inputmode="numeric" value="${ed ? ed.rounds : 4}"></label>
+    </div>
+    <datalist id="names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div id="entries">${entries.map((e, i) => `<div class="entry">
+      <label>玩家 ${i + 1}<input list="names" class="fPlayer" value="${esc(e.player)}" placeholder="選擇或輸入新名字"></label>
+      <label>分數<span class="score-in"><button type="button" class="flip" title="正負切換">±</button>
+        <input class="fScore" inputmode="decimal" value="${e.score === '' ? '' : e.score}" placeholder="0"></span></label>
+    </div>`).join('')}</div>
+    <div class="row" style="margin-top:14px">
+      <span>總和：<span class="sum" id="fSum">0</span></span>
+      <span class="spacer"></span>
+      ${ed ? '<button type="button" id="fCancel">取消</button>' : '<button type="button" id="fClear">清空</button>'}
+      <button class="primary" id="fSave">${ed ? '儲存修改' : '送出'}</button>
+    </div>
+    <div class="msg" id="fMsg"></div>
+    <div class="xfer" id="fXfer" hidden></div>
+    <div class="muted" style="margin-top:8px">分數總和必須為 0</div>
+  </div>`;
+
+  const readEntries = () => [...main.querySelectorAll('.entry')].map(r => ({
+    player: r.querySelector('.fPlayer').value.trim(), raw: r.querySelector('.fScore').value.trim(),
+  }));
+  const update = () => {
+    const es = readEntries().filter(e => e.player || e.raw);
+    const sum = es.reduce((a, e) => a + (Number(e.raw) || 0), 0);
+    const el = $('#fSum'); el.textContent = sfmt(sum, 2) || '0';
+    el.className = 'sum ' + (Math.abs(sum) < 1e-9 && es.length ? 'good' : 'bad');
+    // 分數填完且總和為 0 時，即時顯示轉帳方式
+    const ready = es.length >= 2 && es.every(e => e.player && e.raw !== '' && isFinite(Number(e.raw)))
+      && Math.abs(sum) < 1e-9;
+    showTransfers(ready ? es.map(e => ({ player: e.player, score: Number(e.raw) })) : null, $('#fDate').value);
+  };
+  $('#fDate').addEventListener('change', update);
+  main.querySelectorAll('.fScore, .fPlayer').forEach(i => i.addEventListener('input', update));
+  main.querySelectorAll('.flip').forEach(b => b.onclick = () => {
+    const i = b.nextElementSibling; const v = i.value.trim();
+    i.value = v.startsWith('-') ? v.slice(1) : (v ? '-' + v : '-'); i.focus(); update();
+  });
+  if (ed) $('#fCancel').onclick = () => { state.editing = null; location.hash = 'games'; };
+  else $('#fClear').onclick = () => {
+    main.querySelectorAll('.fPlayer, .fScore').forEach(i => { i.value = ''; });
+    msg(''); update();
+    main.querySelector('.fPlayer').focus();
+  };
+  const msg = (t, err) => { const m = $('#fMsg'); m.textContent = t; m.className = 'msg ' + (err ? 'err' : 'ok'); };
+
+  $('#fSave').onclick = async () => {
+    const date = $('#fDate').value, rounds = Number($('#fRounds').value);
+    const es = readEntries().filter(e => e.player || e.raw);
+    if (!date) return msg('請選擇日期', true);
+    if (!(rounds > 0)) return msg('圈數必須大於 0', true);
+    if (es.length < 2) return msg('至少要有 2 位玩家', true);
+    if (es.some(e => !e.player)) return msg('有分數但沒有填玩家名字', true);
+    if (es.some(e => e.raw === '' || !isFinite(Number(e.raw)))) return msg('每位玩家都要填數字分數', true);
+    if (new Set(es.map(e => e.player)).size !== es.length) return msg('玩家名字重複', true);
+    const sum = es.reduce((a, e) => a + Number(e.raw), 0);
+    if (Math.abs(sum) > 1e-9) return msg(`分數總和必須為 0（目前 ${sfmt(sum, 2)}）`, true);
+
+    const btn = $('#fSave'); btn.disabled = true; msg('儲存中…');
+    try {
+      const saved = es.map(e => ({ player: e.player, score: Number(e.raw) }));
+      await api.post({
+        action: ed ? 'updateGame' : 'addGame', game_id: ed ? ed.id : undefined,
+        date, rounds, entries: saved,
+      });
+      state.editing = null;
+      await reload();
+      location.hash = ed ? 'games' : 'add';
+      if (!ed) {
+        render(); msg('已儲存！可以繼續記錄下一場');
+        showTransfers(saved, date, '剛剛那場的轉帳方式'); // 保留顯示，直到開始輸入下一場
+      }
+    } catch (err) {
+      msg('儲存失敗：' + err.message, true); btn.disabled = false;
+    }
+  };
+  update();
+}
+
+// ======== 最少轉帳 ========
+// 先配對「金額剛好相等」的一贏一輸，再把剩下的依金額大小貪婪配對。
+// 4 人以內這樣就是最少筆數。
+function minTransfers(entries) {
+  const cents = v => Math.round(v * 100);
+  const cred = entries.filter(e => e.score > 0).map(e => ({ p: e.player, v: cents(e.score) }));
+  const debt = entries.filter(e => e.score < 0).map(e => ({ p: e.player, v: -cents(e.score) }));
+  const out = [];
+  for (const d of debt) {
+    const c = cred.find(c => c.v === d.v && c.v > 0);
+    if (c) { out.push({ from: d.p, to: c.p, amount: d.v / 100 }); c.v = 0; d.v = 0; }
+  }
+  const byV = (a, b) => b.v - a.v;
+  for (;;) {
+    const c = cred.filter(x => x.v > 0).sort(byV)[0], d = debt.filter(x => x.v > 0).sort(byV)[0];
+    if (!c || !d) break;
+    const amt = Math.min(c.v, d.v);
+    out.push({ from: d.p, to: c.p, amount: amt / 100 });
+    c.v -= amt; d.v -= amt;
+  }
+  return out;
+}
+function showTransfers(entries, date, title = '轉帳方式') {
+  const box = $('#fXfer'); if (!box) return;
+  const list = entries ? minTransfers(entries) : [];
+  if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const text = `${date || ''} 麻將結算\n` + list.map(t => `${t.from} → ${t.to}  ${fmt(t.amount, 2)}`).join('\n');
+  box.hidden = false;
+  box.innerHTML = `<div class="row"><strong>${esc(title)}</strong><span class="muted">共 ${list.length} 筆</span>
+      <span class="spacer"></span><button type="button" id="xCopy">複製</button></div>
+    ${list.map(t => `<div class="xfer-row"><span>${esc(t.from)}</span><span class="xfer-arrow">→</span>
+      <span>${esc(t.to)}</span><span class="spacer"></span><strong>${fmt(t.amount, 2)}</strong></div>`).join('')}`;
+  $('#xCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(text); }
+    catch (_) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+      ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove();
+    }
+    $('#xCopy').textContent = '已複製 ✓';
+  };
+}
+
+// ======== 主流程 ========
+function render() {
+  destroyCharts();
+  const { tab, arg } = route();
+  if (tab === 'player' && arg) state.player = arg;
+  if (tab !== 'add' && state.editing) state.editing = null;
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
+  $('#filterCard').hidden = tab === 'add';
+  renderFilters();
+  const main = $('#main');
+  ({ overview: renderOverview, player: renderPlayer, games: renderGames, add: renderAdd }[tab] || renderOverview)(main);
+}
+// ======== 深淺色切換：自動 → 淺色 → 深色 ========
+const THEMES = { auto: '◐ 自動', light: '☀ 淺色', dark: '☾ 深色' };
+function currentTheme() { const t = document.documentElement.dataset.theme; return THEMES[t] ? t : 'auto'; }
+function updateThemeBtn() {
+  const t = currentTheme();
+  $('#themeBtn').textContent = THEMES[t];
+  $('#themeBtn').title = '切換深淺色（目前：' + THEMES[t].slice(2) + '）';
+}
+// 只有個人頁有圖表需要重畫；其他頁靠 CSS 變數自動換色（避免清掉輸入中的表單）
+function rerenderCharts() { if (route().tab === 'player') render(); }
+$('#themeBtn').onclick = () => {
+  const order = ['auto', 'light', 'dark'];
+  const next = order[(order.indexOf(currentTheme()) + 1) % order.length];
+  if (next === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = next;
+  store.set('mj-theme', next);
+  updateThemeBtn(); rerenderCharts();
+};
+updateThemeBtn();
+
+async function reload() {
+  const d = await api.list();
+  state.players = d.players; state.records = d.records;
+}
+(async () => {
+  $('#demoBadge').hidden = !!API_URL;
+  state.preset = 'all';
+  try { await reload(); render(); }
+  catch (err) { $('#main').innerHTML = `<div class="card empty">讀取失敗：${esc(err.message)}<br><button onclick="location.reload()">重新整理</button></div>`; }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rerenderCharts);
+})();
+</script>
+</body>
+</html>
