@@ -148,6 +148,9 @@ button.danger-fill { background: #d32f2f; color: #fff; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form-grid label, .entry label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
 .entry { display: grid; grid-template-columns: 1fr 150px; gap: 8px; margin-top: 10px; }
+.entry select { width: 100%; }
+.entry select.placeholder { color: var(--ink-2); }
+.entry select option { color: var(--ink); }
 .score-in { display: flex; gap: 4px; }
 .score-in input { flex: 1; width: 100%; text-align: right; }
 .score-in button { padding: 6px 10px; }
@@ -284,6 +287,7 @@ const demo = {
       if (!d.players.includes(b.to)) d.players.push(b.to);
       this.save(); return { ok: true };
     }
+    const oldPlayers = d.records.filter(r => r.game_id === b.game_id).map(r => r.player);
     if (b.action === 'deleteGame' || b.action === 'updateGame') d.records = d.records.filter(r => r.game_id !== b.game_id);
     if (b.action === 'addGame' || b.action === 'updateGame') {
       const id = b.game_id || 'demo-' + Date.now();
@@ -292,6 +296,9 @@ const demo = {
         d.records.push({ game_id: id, date: b.date, player: e.player, rounds: Number(b.rounds), score: Number(e.score) });
       });
     }
+    // 與後端相同：已無任何對局的玩家移出名單
+    const orphans = oldPlayers.filter(p => !d.records.some(r => r.player === p));
+    d.players = d.players.filter(p => !orphans.includes(p));
     this.save(); return { ok: true };
   },
 };
@@ -422,7 +429,9 @@ function renderOverview(main) {
 // ======== 頁面：個人 ========
 function renderPlayer(main) {
   const games = filteredGames();
-  const names = [...new Set([...state.players, ...state.records.map(r => r.player)])];
+  // 只列出有對局紀錄的玩家
+  const names = [...new Set(state.records.map(r => r.player))];
+  if (!names.length) { main.innerHTML = `<div class="card empty">還沒有任何對局紀錄</div>`; return; }
   if (!state.player || !names.includes(state.player)) {
     const st = computeStats(games).sort((a, b) => b.total - a.total);
     state.player = st[0]?.player || names[0] || '';
@@ -622,7 +631,7 @@ async function renamePlayer(from, names) {
 // ======== 頁面：記錄一場 ========
 function renderAdd(main) {
   const ed = state.editing;
-  const names = [...new Set([...state.players, ...state.records.map(r => r.player)])];
+  const roster = [...new Set([...state.players, ...state.records.map(r => r.player)])];
   const entries = ed ? ed.entries.map(e => ({ ...e })) : [];
   while (entries.length < 4) entries.push({ player: '', score: '' });
   main.innerHTML = `<div class="card">
@@ -631,9 +640,8 @@ function renderAdd(main) {
       <label>日期<input type="date" id="fDate" value="${ed ? ed.date : ymd(new Date())}"></label>
       <label>圈數<input type="number" id="fRounds" min="1" step="1" inputmode="numeric" value="${ed ? ed.rounds : 4}"></label>
     </div>
-    <datalist id="names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div id="entries">${entries.map((e, i) => `<div class="entry">
-      <label>玩家 ${i + 1}<input list="names" class="fPlayer" value="${esc(e.player)}" placeholder="選擇或輸入新名字"></label>
+      <label>玩家 ${i + 1}<select class="fPlayer" data-value="${esc(e.player)}"></select></label>
       <label>分數<span class="score-in"><button type="button" class="flip" title="正負切換">±</button>
         <input class="fScore" inputmode="decimal" value="${e.score === '' ? '' : e.score}" placeholder="0"></span></label>
     </div>`).join('')}</div>
@@ -647,6 +655,33 @@ function renderAdd(main) {
     <div class="xfer" id="fXfer" hidden></div>
     <div class="muted" style="margin-top:8px">分數總和必須為 0</div>
   </div>`;
+
+  // 玩家下拉選單：名單 + 「新增玩家」；其他列已選的玩家會被停用
+  const NEW = '__new__';
+  const selects = [...main.querySelectorAll('.fPlayer')];
+  const fillSelects = () => {
+    const taken = selects.map(s => s.value || s.dataset.value);
+    selects.forEach((s, i) => {
+      const cur = s.value || s.dataset.value || '';
+      s.innerHTML = `<option value="">選擇玩家</option>` +
+        roster.map(n => `<option value="${esc(n)}" ${taken.some((t, j) => j !== i && t === n) ? 'disabled' : ''}>${esc(n)}</option>`).join('') +
+        `<option value="${NEW}">＋ 新增玩家…</option>`;
+      s.value = cur; s.dataset.value = '';
+      s.classList.toggle('placeholder', !s.value);
+    });
+  };
+  selects.forEach(s => s.addEventListener('change', async () => {
+    if (s.value === NEW) {
+      s.value = '';
+      const name = await dialog({
+        title: '新增玩家', input: '', placeholder: '輸入名字', okText: '新增',
+        validate: v => !v.trim() ? '名稱不可空白' : roster.includes(v.trim()) ? '這個名字已經在名單裡了' : '',
+      });
+      if (name != null) { roster.push(name.trim()); s.dataset.value = name.trim(); }
+    }
+    fillSelects(); update();
+  }));
+  fillSelects();
 
   const readEntries = () => [...main.querySelectorAll('.entry')].map(r => ({
     player: r.querySelector('.fPlayer').value.trim(), raw: r.querySelector('.fScore').value.trim(),
@@ -662,7 +697,7 @@ function renderAdd(main) {
     showTransfers(ready ? es.map(e => ({ player: e.player, score: Number(e.raw) })) : null, $('#fDate').value);
   };
   $('#fDate').addEventListener('change', update);
-  main.querySelectorAll('.fScore, .fPlayer').forEach(i => i.addEventListener('input', update));
+  main.querySelectorAll('.fScore').forEach(i => i.addEventListener('input', update));
   main.querySelectorAll('.flip').forEach(b => b.onclick = () => {
     const i = b.nextElementSibling; const v = i.value.trim();
     i.value = v.startsWith('-') ? v.slice(1) : (v ? '-' + v : '-'); i.focus(); update();
@@ -670,7 +705,7 @@ function renderAdd(main) {
   if (ed) $('#fCancel').onclick = () => { state.editing = null; location.hash = 'games'; };
   else $('#fClear').onclick = () => {
     main.querySelectorAll('.fPlayer, .fScore').forEach(i => { i.value = ''; });
-    msg(''); update();
+    fillSelects(); msg(''); update();
     main.querySelector('.fPlayer').focus();
   };
   const msg = (t, err) => { const m = $('#fMsg'); m.textContent = t; m.className = 'msg ' + (err ? 'err' : 'ok'); };
