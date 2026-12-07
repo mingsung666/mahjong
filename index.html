@@ -170,6 +170,12 @@ button.block { display: block; width: 100%; padding: 12px; font-size: 16px; bord
   padding: 10px 12px; border-radius: 10px; background: var(--page); }
 .tai button.was { box-shadow: inset 0 0 0 2px var(--accent); }
 .hand-del { border: 0; background: none; color: var(--ink-2); padding: 4px 8px; }
+.modal.hist { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); max-width: 420px; min-width: 0; padding: 18px 14px 14px; }
+.hist-list { overflow-y: auto; overflow-x: hidden; margin-top: 4px; min-width: 0; -webkit-overflow-scrolling: touch; }
+.hist-list .hand { gap: 6px; }
+.hist-list .hand:first-child { border-top: 0; }
+.hist-list .hand-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-list .hand-del { padding: 4px 4px; }
 .seat-row { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; }
 .seat-row select { width: 100%; }
 .toast { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 20px; z-index: 90; display: flex; align-items: center; gap: 12px;
@@ -861,7 +867,7 @@ const live = {
   syncing: false,
   status: 'idle',    // idle | saving | saved | error
   lastSyncAt: 0,
-  ui: { winner: null, loser: undefined, editId: null, showHist: false }, // loser: undefined 未選、null 自摸
+  ui: { winner: null, loser: undefined, editId: null }, // loser: undefined 未選、null 自摸
   loadLocal() {
     try { const s = JSON.parse(store.get(LIVE_KEY)); if (s && s.data) { this.data = s.data; this.dirty = !!s.dirty; } } catch (_) {}
   },
@@ -934,7 +940,7 @@ function liveRefresh() {
   if (loser && !ps.includes(loser)) live.ui.loser = undefined;
   render();
 }
-function liveClear() { live.ui = { winner: null, loser: undefined, showHist: false }; live.commit(d => Object.assign(d, emptyLive(), { updatedAt: d.updatedAt })); }
+function liveClear() { live.ui = { winner: null, loser: undefined }; live.commit(d => Object.assign(d, emptyLive(), { updatedAt: d.updatedAt })); }
 setInterval(() => { if (route().tab === 'live' && !document.hidden) live.pull(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && route().tab === 'live') live.pull(); });
 
@@ -976,17 +982,10 @@ function renderLive(main) {
     </div>
     <div class="card">
       <div class="row">
-        <button id="lvHist">${ui.showHist ? '收起明細' : `明細（${d.hands.length}）`}</button>
+        <button id="lvHist">明細（${d.hands.length}）</button>
         <span class="spacer"></span>
         <button class="danger" id="lvClear">清除</button>
         <button id="lvSettle">結算</button></div>
-      ${ui.showHist ? `<div style="margin-top:8px">${d.hands.length ? [...d.hands].reverse().map((h, i) => `<div class="hand">
-        <span class="muted">#${d.hands.length - i}</span>
-        <span>${handText(h)}</span><span class="spacer"></span>
-        <strong class="pos">+${fmt(h.loser ? h.amt : h.amt * (n - 1), 0)}</strong>
-        <button class="hand-edit" data-edit="${esc(h.id)}">編輯</button>
-        <button class="hand-del" data-del="${esc(h.id)}" aria-label="刪除這把">✕</button></div>`).join('')
-        : '<div class="muted" style="padding:8px 0">還沒有任何一把</div>'}</div>` : ''}
     </div>`;
   live.setStatus(live.status);
 
@@ -1009,23 +1008,10 @@ function renderLive(main) {
     }
     addHand(Number(tai));
   });
-  $('#lvHist').onclick = () => { live.ui.showHist = !live.ui.showHist; render(); };
-  main.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
-    const h = d.hands.find(x => x.id === b.dataset.edit); if (!h) return;
-    Object.assign(live.ui, { editId: h.id, winner: h.winner, loser: h.loser });
-    render();
-    $('#lvInput').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  $('#lvHist').onclick = openHandHistory;
   if (eh) $('#lvEditCancel').onclick = () => {
     Object.assign(live.ui, { editId: null, winner: null, loser: undefined }); render();
   };
-  main.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-    const h = d.hands.find(x => x.id === b.dataset.del); if (!h) return;
-    const ok = await dialog({ title: '刪除這一把？', okText: '刪除', danger: true,
-      message: `${h.winner} ${h.loser ? `胡 ${h.loser}` : '自摸'}・${h.tai} 台` });
-    if (!ok) return;
-    live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); }); render();
-  });
   $('#lvClear').onclick = async () => {
     const ok = await dialog({ title: '清除計分？', message: '目前這局的所有分數都會被清掉，無法復原。', okText: '清除', danger: true });
     if (!ok) return;
@@ -1039,6 +1025,51 @@ function renderLive(main) {
     state.prefill = { entries: d.players.map(p => ({ player: p, score: tot[p] })) };
     location.hash = 'add';
   };
+}
+// 明細彈窗：可編輯或刪除每一把
+function openHandHistory() {
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal hist" role="dialog" aria-modal="true">
+    <h3></h3><div class="hist-list"></div>
+    <div class="modal-actions"><button type="button" class="m-ok primary">關閉</button></div></div>`;
+  const handText = h => `${esc(h.winner)} ${h.loser ? `胡 ${esc(h.loser)}` : '自摸'}・${h.tai} 台`;
+  const paint = () => {
+    const d = live.data, n = d.players.length;
+    bg.querySelector('h3').textContent = `明細（${d.hands.length} 把）`;
+    bg.querySelector('.hist-list').innerHTML = d.hands.length
+      ? [...d.hands].reverse().map((h, i) => `<div class="hand">
+        <span class="muted">#${d.hands.length - i}</span>
+        <span class="hand-txt">${handText(h)}</span>
+        <strong class="pos">+${fmt(h.loser ? h.amt : h.amt * (n - 1), 0)}</strong>
+        <button class="hand-edit" data-edit="${esc(h.id)}">編輯</button>
+        <button class="hand-del" data-del="${esc(h.id)}" aria-label="刪除這把">✕</button></div>`).join('')
+      : '<div class="muted" style="padding:12px 0">還沒有任何一把</div>';
+  };
+  const close = () => { document.removeEventListener('keydown', onKey); bg.remove(); render(); };
+  // 上面還疊著確認刪除的對話框時，Esc 只關那一個
+  const onKey = e => { if (e.key === 'Escape' && [...document.querySelectorAll('.modal-bg')].pop() === bg) close(); };
+  bg.addEventListener('click', async e => {
+    if (e.target === bg || e.target.classList.contains('m-ok')) return close();
+    const edit = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
+    if (edit) {
+      const h = live.data.hands.find(x => x.id === edit.dataset.edit); if (!h) return paint();
+      Object.assign(live.ui, { editId: h.id, winner: h.winner, loser: h.loser });
+      close();
+      $('#lvInput')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (del) {
+      const h = live.data.hands.find(x => x.id === del.dataset.del); if (!h) return paint();
+      const ok = await dialog({ title: '刪除這一把？', okText: '刪除', danger: true,
+        message: `${h.winner} ${h.loser ? `胡 ${h.loser}` : '自摸'}・${h.tai} 台` });
+      if (!ok) return;
+      live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); });
+      if (live.ui.editId === h.id) Object.assign(live.ui, { editId: null, winner: null, loser: undefined });
+      paint(); render();
+    }
+  });
+  document.addEventListener('keydown', onKey);
+  paint();
+  document.body.appendChild(bg);
 }
 function addHand(tai) {
   const d = live.data, { winner, loser, editId } = live.ui;
@@ -1085,7 +1116,7 @@ function renderLiveSetup(main) {
     if (players.length < 2) return err('至少選 2 位玩家');
     if (!(base >= 0) || !(perTai >= 0) || base + perTai === 0) return err('請輸入正確的底和每台金額');
     store.set('mj-live-prefs', JSON.stringify({ base, perTai }));
-    live.ui = { winner: null, loser: undefined, showHist: false };
+    live.ui = { winner: null, loser: undefined };
     live.commit(d => Object.assign(d, { players, base, perTai, hands: [] }));
     render();
   };
