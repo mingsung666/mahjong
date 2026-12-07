@@ -176,8 +176,20 @@ button.block { display: block; width: 100%; padding: 12px; font-size: 16px; bord
 .hist-list .hand:first-child { border-top: 0; }
 .hist-list .hand-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-list .hand-del { padding: 4px 4px; }
-.seat-row { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; }
+.seat-row { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; }
 .seat-row select { width: 100%; }
+.dealer-btn { padding: 8px 12px; border-radius: 10px; color: var(--ink-2); }
+.dealer-btn.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.ls.dealer { box-shadow: 0 0 0 2px var(--accent); }
+.badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 11px; line-height: 18px;
+  background: var(--accent); color: var(--accent-ink); font-weight: 600; vertical-align: 1px; }
+.dealer-row { margin-top: 10px; font-size: 14px; }
+.dealer-row button, .draw-btn { padding: 4px 12px; font-size: 13px; border-radius: 8px; }
+.step .draw-btn { align-self: center; }
+.hist-list .hand-txt small { display: block; font-size: 12px; color: var(--ink-2); }
+.stepper { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; }
+.stepper button { width: 40px; height: 40px; border-radius: 10px; font-size: 18px; }
+.stepper strong { min-width: 24px; text-align: center; font-size: 20px; font-variant-numeric: tabular-nums; }
 .toast { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 20px; z-index: 90; display: flex; align-items: center; gap: 12px;
   background: var(--ink); color: var(--page); padding: 10px 10px 10px 16px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3);
   max-width: calc(100% - 32px); font-size: 14px; animation: fade .15s ease-out; }
@@ -731,7 +743,7 @@ function renderAdd(main) {
     ${pf ? '<div class="muted" style="margin:-6px 0 12px">分數已從計分頁帶入，請確認<strong>圈數</strong>後送出。送出後計分會自動清除。</div>' : ''}
     <div class="form-grid">
       <label>日期<input type="date" id="fDate" value="${ed ? ed.date : ymd(new Date())}"></label>
-      <label>圈數<input type="number" id="fRounds" min="1" step="1" inputmode="numeric" value="${ed ? ed.rounds : 4}"></label>
+      <label>圈數<input type="number" id="fRounds" min="1" step="1" inputmode="numeric" value="${ed ? ed.rounds : pf && pf.rounds ? pf.rounds : 4}"></label>
     </div>
     <div id="entries">${entries.map((e, i) => `<div class="entry">
       <label>玩家 ${i + 1}<select class="fPlayer" data-value="${esc(e.player)}"></select></label>
@@ -860,7 +872,7 @@ function showTransfers(entries, date, title = '轉帳方式') {
 // 其他人的手機在計分頁每 10 秒抓一次最新狀態。以 updatedAt 較新的為準。
 const LIVE_KEY = 'mj-live';
 const SEATS = ['東', '南', '西', '北'];
-const emptyLive = () => ({ players: [], base: 0, perTai: 0, hands: [], updatedAt: 0 });
+const emptyLive = () => ({ players: [], base: 0, perTai: 0, hands: [], dealer0: null, updatedAt: 0 });
 const live = {
   data: emptyLive(),
   dirty: false,      // 有尚未同步到 Sheet 的變更
@@ -924,17 +936,63 @@ const live = {
       : null;
   },
 };
-function liveTotals(d) {
+// 從頭重播每一把：算出分數、每把當時的莊家與連莊、目前的莊家與圈數。
+// 莊家台 = 1 + 2 × 連莊數；莊家胡 → 每個付錢的人多付，莊家付錢 → 莊家多付。
+// 莊家胡或流局 → 連莊；否則換下一位當莊。修改或刪除前面的某一把，後面會自動重算。
+// hands 裡的每一把：{ winner, loser(null=自摸), tai } 或 { draw:true } 或 { adjust:true, dealer, streak }
+function liveReplay(d) {
+  const n = d.players.length, on = d.dealer0 != null; // 舊牌局沒有 dealer0：不算莊家台
   const t = Object.fromEntries(d.players.map(p => [p, 0]));
-  for (const h of d.hands) {
+  let di = on ? d.dealer0 : -1, streak = 0, passes = 0;
+  const rows = d.hands.map(h => {
+    const r = { h, dealer: on ? d.players[di] : null, streak, extra: 0, pay: {}, gain: 0 };
+    if (h.adjust) {
+      di = Math.max(0, d.players.indexOf(h.dealer)); streak = h.streak || 0;
+      return r;
+    }
+    if (h.draw) { if (on) streak++; return r; }
+    const dt = 1 + 2 * streak;
     const payers = h.loser ? [h.loser] : d.players.filter(p => p !== h.winner);
-    payers.forEach(p => { t[p] -= h.amt; t[h.winner] += h.amt; });
-  }
-  return t;
+    payers.forEach(p => {
+      const ex = on && (h.winner === r.dealer || p === r.dealer) ? dt : 0;
+      if (ex) r.extra = ex;
+      const a = d.base + (h.tai + ex) * d.perTai;
+      r.pay[p] = a; r.gain += a; t[p] -= a; t[h.winner] += a;
+    });
+    if (on) { if (h.winner === r.dealer) streak++; else { di = (di + 1) % n; streak = 0; passes++; } }
+    return r;
+  });
+  return { totals: t, rows, on, dealerIdx: di, dealer: on ? d.players[di] : null, streak,
+    wind: on ? SEATS[Math.floor(passes / n) % 4] : '', rounds: Math.max(1, Math.ceil(passes / n)) };
+}
+const liveTotals = d => liveReplay(d).totals;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+// 明細用的文字（純文字，輸出到 HTML 前要 esc）
+function handDesc(r) {
+  const h = r.h, lian = s => (s ? ` 連${s}` : '');
+  if (h.adjust) return { main: `調整莊家：${h.dealer}${lian(h.streak)}`, sub: '' };
+  if (h.draw) return { main: '流局', sub: r.dealer ? `${r.dealer} 連莊（連${r.streak + 1}）` : '' };
+  return { main: `${h.winner} ${h.loser ? `胡 ${h.loser}` : '自摸'}・${h.tai} 台`,
+    sub: r.extra ? `莊 ${r.dealer}${lian(r.streak)}・莊家 +${r.extra} 台` : '' };
+}
+// 記錄後提示用的一句話
+function handSummary(id) {
+  const r = liveReplay(live.data).rows.find(x => x.h.id === id); if (!r) return '';
+  const h = r.h, ex = r.extra ? `（含莊家 ${r.extra} 台）` : '';
+  if (h.draw) return `流局${r.dealer ? `，${r.dealer} 連莊（連${r.streak + 1}）` : ''}`;
+  if (h.adjust) return handDesc(r).main;
+  if (h.loser) return `${h.loser} → ${h.winner} ${fmt(r.gain, 0)}${ex}`;
+  const pays = Object.entries(r.pay), same = pays.every(([, a]) => a === pays[0][1]);
+  return `${h.winner} 自摸 +${fmt(r.gain, 0)}（${same ? `各家付 ${fmt(pays[0][1], 0)}` : pays.map(([p, a]) => `${p} ${fmt(a, 0)}`).join('、')}）`;
 }
 // 遠端有新資料時重畫（對話框開著時不打斷）
+// 明細彈窗是例外：只有它開著時照樣更新，並重畫彈窗內容
+let histModal = null; // { bg, paint }
 function liveRefresh() {
-  if (route().tab !== 'live' || document.querySelector('.modal-bg')) return;
+  if (route().tab !== 'live') return;
+  const modals = document.querySelectorAll('.modal-bg');
+  if (modals.length > 1 || (modals.length === 1 && modals[0] !== histModal?.bg)) return;
+  if (histModal) histModal.paint();
   const { winner, loser } = live.ui, ps = live.data.players;
   if (winner && !ps.includes(winner)) live.ui.winner = null;
   if (loser && !ps.includes(loser)) live.ui.loser = undefined;
@@ -948,28 +1006,37 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ro
 function renderLive(main) {
   const d = live.data;
   if (!d.players.length) return renderLiveSetup(main);
-  const tot = liveTotals(d), ui = live.ui, n = d.players.length;
+  const rp = liveReplay(d), tot = rp.totals, ui = live.ui, n = d.players.length;
   const others = ui.winner ? d.players.filter(p => p !== ui.winner) : d.players.slice(0, n - 1);
   const pickedLoser = ui.loser !== undefined;
   // 編輯中的那一把（從明細點「編輯」進來）
   const editIdx = ui.editId ? d.hands.findIndex(h => h.id === ui.editId) : -1;
   if (ui.editId && editIdx < 0) ui.editId = null;
   const eh = editIdx >= 0 ? d.hands[editIdx] : null;
-  const handText = h => `${esc(h.winner)} ${h.loser ? `胡 ${esc(h.loser)}` : '自摸'}・${h.tai} 台`;
+  // 莊家：修改某一把時，用那一把當時的莊家
+  const ctx = eh ? rp.rows[editIdx] : rp, D = ctx.dealer, dt = 1 + 2 * (ctx.streak || 0);
+  const dealerNote = !rp.on || !ui.winner || !pickedLoser ? ''
+    : ui.winner === D ? `；${esc(D)} 是莊家，${ui.loser ? '' : '每家'}多付 ${dt} 台`
+    : ui.loser === D ? `；${esc(D)} 是莊家，多付 ${dt} 台`
+    : ui.loser === null ? `；莊家 ${esc(D)} 多付 ${dt} 台` : '';
+  const wind = i => rp.on ? SEATS[(i - rp.dealerIdx + n) % n] || '' : SEATS[i] || '';
   main.innerHTML = `
     <div class="card">
       <div class="row" style="margin-bottom:10px"><h2 style="margin:0">計分中</h2>
         <span class="muted">底 ${fmt(d.base, 0)}・每台 ${fmt(d.perTai, 0)}・${d.hands.length} 把</span>
         <span class="spacer"></span><span id="liveSync" class="sync"></span></div>
-      <div class="live-scores">${d.players.map((p, i) => `<div class="ls">
-        <div class="muted">${SEATS[i] || ''}</div><div class="ls-name">${esc(p)}</div>
+      <div class="live-scores">${d.players.map((p, i) => `<div class="ls ${rp.on && i === rp.dealerIdx ? 'dealer' : ''}">
+        <div class="muted">${wind(i)}${rp.on && i === rp.dealerIdx ? `<span class="badge">莊${rp.streak ? ` 連${rp.streak}` : ''}</span>` : ''}</div>
+        <div class="ls-name">${esc(p)}</div>
         <div class="ls-tot ${cls(tot[p])}">${sfmt(tot[p], 0)}</div></div>`).join('')}</div>
+      ${rp.on ? `<div class="row dealer-row"><span>${rp.wind}風圈・莊家 <strong>${esc(rp.dealer)}</strong>${rp.streak ? ` 連${rp.streak}` : ''}</span>
+        <span class="spacer"></span><button id="lvDealer">調整莊家</button></div>` : ''}
     </div>
     <div class="card ${eh ? 'editing' : ''}" id="lvInput">
       ${eh ? `<div class="edit-banner"><div><strong>修改第 ${editIdx + 1} 把</strong>
-        <div class="muted">原本：${handText(eh)}</div></div>
+        <div class="muted">原本：${esc(handDesc(rp.rows[editIdx]).main)}</div></div>
         <button id="lvEditCancel">取消</button></div>` : ''}
-      <div class="step">① 誰胡？</div>
+      <div class="step">① 誰胡？${rp.on ? `<span class="spacer"></span><button id="lvDraw" class="draw-btn">${eh ? '改成流局' : '流局'}</button>` : ''}</div>
       <div class="pick">${d.players.map(p => `<button data-win="${esc(p)}" class="${ui.winner === p ? 'on' : ''}">${esc(p)}</button>`).join('')}</div>
       <div class="step">② 誰放槍？</div>
       <div class="pick">${others.map(p => `<button data-lose="${esc(p)}" class="${ui.loser === p ? 'on' : ''}" ${ui.winner ? '' : 'disabled'}>${esc(p)}</button>`).join('')}
@@ -978,7 +1045,7 @@ function renderLive(main) {
       <div class="tai">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(t => `<button data-tai="${t}" class="${eh && eh.tai === t ? 'was' : ''}" ${pickedLoser ? '' : 'disabled'}>${t}</button>`).join('')}
         <button data-tai="other" class="${eh && eh.tai > 9 ? 'was' : ''}" ${pickedLoser ? '' : 'disabled'}>${eh && eh.tai > 9 ? `其他（原 ${eh.tai}）` : '其他'}</button></div>
       <div class="muted" style="margin-top:10px;min-height:20px">${!ui.winner ? '先選胡牌的人' : !pickedLoser ? '再選放槍的人，或自摸'
-        : `${ui.loser ? `${esc(ui.loser)} 付給 ${esc(ui.winner)}` : `其他 ${n - 1} 家各付給 ${esc(ui.winner)}`}：${fmt(d.base, 0)} + 台數 × ${fmt(d.perTai, 0)}`}</div>
+        : `${ui.loser ? `${esc(ui.loser)} 付給 ${esc(ui.winner)}` : `其他 ${n - 1} 家各付給 ${esc(ui.winner)}`}：${fmt(d.base, 0)} + 台數 × ${fmt(d.perTai, 0)}${dealerNote}`}</div>
     </div>
     <div class="card">
       <div class="row">
@@ -1009,6 +1076,10 @@ function renderLive(main) {
     addHand(Number(tai));
   });
   $('#lvHist').onclick = openHandHistory;
+  if (rp.on) {
+    $('#lvDraw').onclick = () => recordHand({ draw: true });
+    $('#lvDealer').onclick = openDealerAdjust;
+  }
   if (eh) $('#lvEditCancel').onclick = () => {
     Object.assign(live.ui, { editId: null, winner: null, loser: undefined }); render();
   };
@@ -1020,9 +1091,9 @@ function renderLive(main) {
   $('#lvSettle').onclick = async () => {
     if (!d.hands.length) return notify('還不能結算', '這局還沒有記錄任何一把');
     const ok = await dialog({ title: '結束這局並結算？', okText: '結算',
-      message: `${d.hands.length} 把\n${d.players.map(p => `${p} ${sfmt(tot[p], 0)}`).join('、')}\n\n下一步確認圈數後存成戰績。` });
+      message: `${d.hands.length} 把${rp.on ? `・約 ${rp.rounds} 圈` : ''}\n${d.players.map(p => `${p} ${sfmt(tot[p], 0)}`).join('、')}\n\n下一步確認圈數後存成戰績。` });
     if (!ok) return;
-    state.prefill = { entries: d.players.map(p => ({ player: p, score: tot[p] })) };
+    state.prefill = { entries: d.players.map(p => ({ player: p, score: tot[p] })), rounds: rp.on ? rp.rounds : null };
     location.hash = 'add';
   };
 }
@@ -1033,20 +1104,19 @@ function openHandHistory() {
   bg.innerHTML = `<div class="modal hist" role="dialog" aria-modal="true">
     <h3></h3><div class="hist-list"></div>
     <div class="modal-actions"><button type="button" class="m-ok primary">關閉</button></div></div>`;
-  const handText = h => `${esc(h.winner)} ${h.loser ? `胡 ${esc(h.loser)}` : '自摸'}・${h.tai} 台`;
   const paint = () => {
-    const d = live.data, n = d.players.length;
+    const d = live.data, rows = liveReplay(d).rows;
     bg.querySelector('h3').textContent = `明細（${d.hands.length} 把）`;
-    bg.querySelector('.hist-list').innerHTML = d.hands.length
-      ? [...d.hands].reverse().map((h, i) => `<div class="hand">
-        <span class="muted">#${d.hands.length - i}</span>
-        <span class="hand-txt">${handText(h)}</span>
-        <strong class="pos">+${fmt(h.loser ? h.amt : h.amt * (n - 1), 0)}</strong>
-        <button class="hand-edit" data-edit="${esc(h.id)}">編輯</button>
-        <button class="hand-del" data-del="${esc(h.id)}" aria-label="刪除這把">✕</button></div>`).join('')
+    bg.querySelector('.hist-list').innerHTML = rows.length
+      ? rows.map((r, i) => ({ r, i })).reverse().map(({ r, i }) => { const t = handDesc(r); return `<div class="hand">
+        <span class="muted">#${i + 1}</span>
+        <span class="hand-txt">${esc(t.main)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>
+        ${r.gain ? `<strong class="pos">+${fmt(r.gain, 0)}</strong>` : ''}
+        ${r.h.adjust ? '' : `<button class="hand-edit" data-edit="${esc(r.h.id)}">編輯</button>`}
+        <button class="hand-del" data-del="${esc(r.h.id)}" aria-label="刪除這把">✕</button></div>`; }).join('')
       : '<div class="muted" style="padding:12px 0">還沒有任何一把</div>';
   };
-  const close = () => { document.removeEventListener('keydown', onKey); bg.remove(); render(); };
+  const close = () => { document.removeEventListener('keydown', onKey); bg.remove(); histModal = null; render(); };
   // 上面還疊著確認刪除的對話框時，Esc 只關那一個
   const onKey = e => { if (e.key === 'Escape' && [...document.querySelectorAll('.modal-bg')].pop() === bg) close(); };
   bg.addEventListener('click', async e => {
@@ -1054,14 +1124,16 @@ function openHandHistory() {
     const edit = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
     if (edit) {
       const h = live.data.hands.find(x => x.id === edit.dataset.edit); if (!h) return paint();
-      Object.assign(live.ui, { editId: h.id, winner: h.winner, loser: h.loser });
+      Object.assign(live.ui, h.draw ? { editId: h.id, winner: null, loser: undefined }
+        : { editId: h.id, winner: h.winner, loser: h.loser });
       close();
       $('#lvInput')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (del) {
       const h = live.data.hands.find(x => x.id === del.dataset.del); if (!h) return paint();
+      const r = liveReplay(live.data).rows.find(x => x.h === h);
       const ok = await dialog({ title: '刪除這一把？', okText: '刪除', danger: true,
-        message: `${h.winner} ${h.loser ? `胡 ${h.loser}` : '自摸'}・${h.tai} 台` });
-      if (!ok) return;
+        message: handDesc(r).main + (live.data.dealer0 != null ? '\n\n之後每一把的莊家會自動重算。' : '') });
+      if (!ok) { paint(); render(); return; } // 確認框開著時可能有新資料進來
       live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); });
       if (live.ui.editId === h.id) Object.assign(live.ui, { editId: null, winner: null, loser: undefined });
       paint(); render();
@@ -1070,54 +1142,107 @@ function openHandHistory() {
   document.addEventListener('keydown', onKey);
   paint();
   document.body.appendChild(bg);
+  histModal = { bg, paint };
 }
 function addHand(tai) {
-  const d = live.data, { winner, loser, editId } = live.ui;
-  if (editId) {                                   // 修改明細中的某一把
+  const { winner, loser } = live.ui;
+  recordHand({ winner, loser, tai });
+}
+// 新增一把（或修改明細中的某一把）。fields：{ winner, loser, tai } 或 { draw: true }
+function recordHand(fields) {
+  const d = live.data, { editId } = live.ui;
+  Object.assign(live.ui, { editId: null, winner: null, loser: undefined });
+  if (editId) {
     const idx = d.hands.findIndex(h => h.id === editId);
-    live.ui.editId = null; live.ui.winner = null; live.ui.loser = undefined;
     if (idx < 0) return render();
-    const before = { ...d.hands[idx] };
-    const after = { ...before, winner, loser, tai, amt: d.base + tai * d.perTai };
+    const before = d.hands[idx], after = { id: before.id, ...fields };
     live.commit(x => { const i = x.hands.findIndex(h => h.id === editId); if (i >= 0) x.hands[i] = after; });
     render();
-    toast(`✓ 已修改第 ${idx + 1} 把：${loser ? `${loser} → ${winner}` : `${winner} 自摸，各家付`} ${fmt(after.amt, 0)}`, '復原', () => {
+    toast(`✓ 已修改第 ${idx + 1} 把：${handSummary(after.id)}`, '復原', () => {
       live.commit(x => { const i = x.hands.findIndex(h => h.id === editId); if (i >= 0) x.hands[i] = before; }); render();
     });
     return;
   }
-  const h = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), winner, loser, tai, amt: d.base + tai * d.perTai };
+  const h = { id: newId(), ...fields };
   live.commit(x => x.hands.push(h));
-  live.ui.winner = null; live.ui.loser = undefined;
   render();
-  toast(`✓ 已記錄：${loser ? `${loser} → ${winner}` : `${winner} 自摸，各家付`} ${fmt(h.amt, 0)}`, '復原', () => {
+  toast(`✓ ${fields.draw ? '' : '已記錄：'}${handSummary(h.id)}`, '復原', () => {
     live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); }); render();
   });
+}
+// 調整莊家：漏記流局、或一開始選錯時用。會在明細中加一筆「調整莊家」，之後照常輪莊。
+function openDealerAdjust() {
+  const d = live.data, rp = liveReplay(d);
+  let pick = rp.dealer, streak = rp.streak;
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+    <h3>調整莊家</h3><p class="modal-msg">漏記流局或莊家不對時使用，之後照常自動輪莊。</p>
+    <div class="pick" style="margin-top:12px">${d.players.map(p => `<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+    <div class="stepper"><span>連莊</span><button type="button" data-s="-1" aria-label="減少">−</button>
+      <strong id="dStreak"></strong><button type="button" data-s="1" aria-label="增加">＋</button></div>
+    <div class="modal-actions"><button type="button" class="m-cancel">取消</button><button type="button" class="m-ok primary">確定</button></div></div>`;
+  const paint = () => {
+    bg.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === pick));
+    bg.querySelector('#dStreak').textContent = streak;
+  };
+  const close = () => { document.removeEventListener('keydown', onKey); bg.remove(); render(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  bg.addEventListener('click', e => {
+    const p = e.target.closest('[data-p]'), s = e.target.closest('[data-s]');
+    if (e.target === bg || e.target.classList.contains('m-cancel')) close();
+    else if (p) { pick = p.dataset.p; paint(); }
+    else if (s) { streak = Math.max(0, streak + Number(s.dataset.s)); paint(); }
+    else if (e.target.classList.contains('m-ok')) {
+      const cur = liveReplay(live.data);
+      close();
+      if (pick === cur.dealer && streak === cur.streak) return;
+      const h = { id: newId(), adjust: true, dealer: pick, streak };
+      live.commit(x => x.hands.push(h)); render();
+      toast(`✓ 莊家改成 ${pick}${streak ? ` 連${streak}` : ''}`, '復原', () => {
+        live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); }); render();
+      });
+    }
+  });
+  document.addEventListener('keydown', onKey);
+  paint();
+  document.body.appendChild(bg);
 }
 function renderLiveSetup(main) {
   const roster = [...new Set([...state.players, ...state.records.map(r => r.player)])];
   let prefs = {}; try { prefs = JSON.parse(store.get('mj-live-prefs')) || {}; } catch (_) {}
   main.innerHTML = `<div class="card">
     <h2>開始計分</h2>
-    ${SEATS.map(s => `<label class="seat-row"><span>${s}</span><select class="lvP" data-value=""></select></label>`).join('')}
+    <div class="muted" style="margin:-6px 0 4px">照座位順序填（輪莊的方向），再點「莊」選誰先當莊。</div>
+    ${SEATS.map((s, i) => `<div class="seat-row"><span>${i + 1}</span><select class="lvP" data-value=""></select>
+      <button type="button" class="dealer-btn ${i === 0 ? 'on' : ''}" data-d="${i}">莊</button></div>`).join('')}
     <div class="form-grid" style="margin-top:12px">
       <label>底<input id="lvBase" inputmode="numeric" value="${esc(prefs.base ?? 50)}"></label>
       <label>每台<input id="lvTai" inputmode="numeric" value="${esc(prefs.perTai ?? 20)}"></label>
     </div>
     <div class="msg err" id="lvMsg"></div>
     <button class="primary block" id="lvStart">開始</button>
-    <div class="muted" style="margin-top:8px">放槍：放槍的人付「底 + 台數 × 每台」；自摸：其他每家都付這個金額。</div>
+    <div class="muted" style="margin-top:8px">放槍：放槍的人付「底 + 台數 × 每台」；自摸：其他每家都付這個金額。<br>
+      莊家台（莊 1 台、每連莊多 2 台）會自動加上，輸入台數時不用算。</div>
   </div>`;
   bindPlayerSelects([...main.querySelectorAll('.lvP')], roster);
+  let dealerRow = 0;
+  main.querySelectorAll('.dealer-btn').forEach(b => b.onclick = () => {
+    dealerRow = Number(b.dataset.d);
+    main.querySelectorAll('.dealer-btn').forEach(x => x.classList.toggle('on', x === b));
+  });
   $('#lvStart').onclick = () => {
-    const players = [...main.querySelectorAll('.lvP')].map(s => s.value).filter(Boolean);
+    const picks = [...main.querySelectorAll('.lvP')].map(s => s.value);
+    const players = picks.filter(Boolean);
     const base = Number($('#lvBase').value), perTai = Number($('#lvTai').value);
     const err = t => { $('#lvMsg').textContent = t; };
     if (players.length < 2) return err('至少選 2 位玩家');
+    if (!picks[dealerRow]) return err('標「莊」的位置還沒選玩家');
     if (!(base >= 0) || !(perTai >= 0) || base + perTai === 0) return err('請輸入正確的底和每台金額');
     store.set('mj-live-prefs', JSON.stringify({ base, perTai }));
     live.ui = { winner: null, loser: undefined };
-    live.commit(d => Object.assign(d, { players, base, perTai, hands: [] }));
+    const dealer0 = players.indexOf(picks[dealerRow]);
+    live.commit(d => Object.assign(d, { players, base, perTai, hands: [], dealer0 }));
     render();
   };
 }
