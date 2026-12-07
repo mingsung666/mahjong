@@ -145,11 +145,43 @@ button.danger-fill { background: #d32f2f; color: #fff; }
 .xfer-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--grid); font-size: 16px; font-variant-numeric: tabular-nums; }
 .xfer .row + .xfer-row { margin-top: 8px; }
 .xfer-arrow { color: var(--ink-2); }
+.live-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ls { background: var(--page); border-radius: 12px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--border); }
+.ls .muted { font-size: 12px; }
+.ls-name { font-weight: 600; font-size: 16px; }
+.ls-tot { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.step { font-size: 14px; color: var(--ink-2); margin: 14px 0 8px; display: flex; gap: 8px; align-items: baseline; }
+.step:first-child { margin-top: 0; }
+.step .muted { font-size: 12px; }
+.pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pick button, .tai button { padding: 12px 4px; font-size: 16px; border-radius: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick button.on, .tai button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.pick button:disabled, .tai button:disabled { opacity: .35; cursor: not-allowed; }
+.tai { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.tai button { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tai button[data-tai="other"] { grid-column: span 2; font-weight: 500; }
+button.block { display: block; width: 100%; padding: 12px; font-size: 16px; border-radius: 10px; font-weight: 600; }
+.sync { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.sync.err { color: var(--danger); cursor: pointer; text-decoration: underline; }
+.hand { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+.hand-edit { padding: 4px 10px; font-size: 13px; }
+.card.editing { box-shadow: 0 0 0 2px var(--accent); }
+.edit-banner { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: -4px 0 12px;
+  padding: 10px 12px; border-radius: 10px; background: var(--page); }
+.tai button.was { box-shadow: inset 0 0 0 2px var(--accent); }
+.hand-del { border: 0; background: none; color: var(--ink-2); padding: 4px 8px; }
+.seat-row { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; }
+.seat-row select { width: 100%; }
+.toast { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 20px; z-index: 90; display: flex; align-items: center; gap: 12px;
+  background: var(--ink); color: var(--page); padding: 10px 10px 10px 16px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3);
+  max-width: calc(100% - 32px); font-size: 14px; animation: fade .15s ease-out; }
+.toast button { background: transparent; color: inherit; border: 1px solid currentColor; padding: 4px 12px; font-weight: 600; white-space: nowrap; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form-grid label, .entry label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
 .entry { display: grid; grid-template-columns: 1fr 150px; gap: 8px; margin-top: 10px; }
 .entry select { width: 100%; }
-.entry select.placeholder { color: var(--ink-2); }
+.entry select.placeholder, .seat-row select.placeholder { color: var(--ink-2); font-weight: 400; }
+.seat-row select option { color: var(--ink); }
 .entry select option { color: var(--ink); }
 .score-in { display: flex; gap: 4px; }
 .score-in input { flex: 1; width: 100%; text-align: right; }
@@ -161,6 +193,8 @@ button.danger-fill { background: #d32f2f; color: #fff; }
 .empty { text-align: center; color: var(--ink-2); padding: 32px 0; }
 .loading { text-align: center; color: var(--ink-2); padding: 48px 0; }
 @media (max-width: 560px) {
+  nav { gap: 0; justify-content: space-between; }
+  nav a { padding: 8px 8px; }
   .form-grid { grid-template-columns: 1fr; }
   .entry { grid-template-columns: 1fr 130px; }
   .kpi .v { font-size: 22px; }
@@ -180,6 +214,7 @@ button.danger-fill { background: #d32f2f; color: #fff; }
     <a href="#overview" data-tab="overview">總覽</a>
     <a href="#player" data-tab="player">個人</a>
     <a href="#games" data-tab="games">對局紀錄</a>
+    <a href="#live" data-tab="live">計分</a>
     <a href="#add" data-tab="add">＋ 記錄一場</a>
   </nav>
 
@@ -208,6 +243,7 @@ const state = {
   ovSort: 'total',
   player: '', trend: 'monthly', pPage: 1, gPage: 1,
   editing: null,
+  prefill: null, // 計分頁 → 記錄一場 的預填資料
 };
 const charts = {};
 
@@ -245,6 +281,23 @@ const api = {
     const j = await r.json();
     if (!j.ok) throw new Error(j.error);
     return j;
+  },
+  // 計分中的牌局
+  async getLive() {
+    if (!API_URL) { await new Promise(r => setTimeout(r, 300)); try { return JSON.parse(store.get('mj-demo-live')); } catch (_) { return null; } }
+    const r = await fetch(API_URL + '?action=live');
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    return j.live;
+  },
+  async saveLive(data) {
+    if (!API_URL) {
+      await new Promise(r => setTimeout(r, 600)); // 模擬網路延遲
+      let cur = null; try { cur = JSON.parse(store.get('mj-demo-live')); } catch (_) {}
+      if (cur && cur.updatedAt > data.updatedAt) return { accepted: false, live: cur };
+      store.set('mj-demo-live', JSON.stringify(data)); return { accepted: true };
+    }
+    return this.post({ action: 'saveLive', live: data });
   },
 };
 
@@ -377,7 +430,10 @@ function route() {
   const [tab, arg] = decodeURIComponent(location.hash.slice(1)).split('/');
   return { tab: tab || 'overview', arg };
 }
-window.addEventListener('hashchange', () => { const { tab, arg } = route(); if (tab === 'player' && arg) state.player = arg; state.pPage = 1; render(); });
+window.addEventListener('hashchange', () => {
+  const { tab, arg } = route(); if (tab === 'player' && arg) state.player = arg; state.pPage = 1; render();
+  if (tab === 'live') live.pull();
+});
 
 // ======== 圖表 ========
 function destroyCharts() { for (const k in charts) { charts[k].destroy(); delete charts[k]; } }
@@ -628,38 +684,10 @@ async function renamePlayer(from, names) {
   }
 }
 
-// ======== 頁面：記錄一場 ========
-function renderAdd(main) {
-  const ed = state.editing;
-  const roster = [...new Set([...state.players, ...state.records.map(r => r.player)])];
-  const entries = ed ? ed.entries.map(e => ({ ...e })) : [];
-  while (entries.length < 4) entries.push({ player: '', score: '' });
-  main.innerHTML = `<div class="card">
-    <h2>${ed ? '修改對局' : '記錄一場'}</h2>
-    <div class="form-grid">
-      <label>日期<input type="date" id="fDate" value="${ed ? ed.date : ymd(new Date())}"></label>
-      <label>圈數<input type="number" id="fRounds" min="1" step="1" inputmode="numeric" value="${ed ? ed.rounds : 4}"></label>
-    </div>
-    <div id="entries">${entries.map((e, i) => `<div class="entry">
-      <label>玩家 ${i + 1}<select class="fPlayer" data-value="${esc(e.player)}"></select></label>
-      <label>分數<span class="score-in"><button type="button" class="flip" title="正負切換">±</button>
-        <input class="fScore" inputmode="decimal" value="${e.score === '' ? '' : e.score}" placeholder="0"></span></label>
-    </div>`).join('')}</div>
-    <div class="row" style="margin-top:14px">
-      <span>總和：<span class="sum" id="fSum">0</span></span>
-      <span class="spacer"></span>
-      ${ed ? '<button type="button" id="fCancel">取消</button>' : '<button type="button" id="fClear">清空</button>'}
-      <button class="primary" id="fSave">${ed ? '儲存修改' : '送出'}</button>
-    </div>
-    <div class="msg" id="fMsg"></div>
-    <div class="xfer" id="fXfer" hidden></div>
-    <div class="muted" style="margin-top:8px">分數總和必須為 0</div>
-  </div>`;
-
-  // 玩家下拉選單：名單 + 「新增玩家」；其他列已選的玩家會被停用
+// 玩家下拉選單：名單 + 「新增玩家」；其他列已選的玩家會被停用。回傳重新填入選項的函式
+function bindPlayerSelects(selects, roster, onChange) {
   const NEW = '__new__';
-  const selects = [...main.querySelectorAll('.fPlayer')];
-  const fillSelects = () => {
+  const fill = () => {
     const taken = selects.map(s => s.value || s.dataset.value);
     selects.forEach((s, i) => {
       const cur = s.value || s.dataset.value || '';
@@ -679,9 +707,43 @@ function renderAdd(main) {
       });
       if (name != null) { roster.push(name.trim()); s.dataset.value = name.trim(); }
     }
-    fillSelects(); update();
+    fill(); if (onChange) onChange();
   }));
-  fillSelects();
+  fill();
+  return fill;
+}
+
+// ======== 頁面：記錄一場 ========
+function renderAdd(main) {
+  const ed = state.editing;
+  const pf = !ed && state.prefill; // 從「計分」帶過來的分數
+  const roster = [...new Set([...state.players, ...state.records.map(r => r.player), ...(pf ? pf.entries.map(e => e.player) : [])])];
+  const entries = ed ? ed.entries.map(e => ({ ...e })) : pf ? pf.entries.map(e => ({ ...e })) : [];
+  while (entries.length < 4) entries.push({ player: '', score: '' });
+  main.innerHTML = `<div class="card">
+    <h2>${ed ? '修改對局' : pf ? '結算存成戰績' : '記錄一場'}</h2>
+    ${pf ? '<div class="muted" style="margin:-6px 0 12px">分數已從計分頁帶入，請確認<strong>圈數</strong>後送出。送出後計分會自動清除。</div>' : ''}
+    <div class="form-grid">
+      <label>日期<input type="date" id="fDate" value="${ed ? ed.date : ymd(new Date())}"></label>
+      <label>圈數<input type="number" id="fRounds" min="1" step="1" inputmode="numeric" value="${ed ? ed.rounds : 4}"></label>
+    </div>
+    <div id="entries">${entries.map((e, i) => `<div class="entry">
+      <label>玩家 ${i + 1}<select class="fPlayer" data-value="${esc(e.player)}"></select></label>
+      <label>分數<span class="score-in"><button type="button" class="flip" title="正負切換">±</button>
+        <input class="fScore" inputmode="decimal" value="${e.score === '' ? '' : e.score}" placeholder="0"></span></label>
+    </div>`).join('')}</div>
+    <div class="row" style="margin-top:14px">
+      <span>總和：<span class="sum" id="fSum">0</span></span>
+      <span class="spacer"></span>
+      ${ed || pf ? '<button type="button" id="fCancel">取消</button>' : '<button type="button" id="fClear">清空</button>'}
+      <button class="primary" id="fSave">${ed ? '儲存修改' : '送出'}</button>
+    </div>
+    <div class="msg" id="fMsg"></div>
+    <div class="xfer" id="fXfer" hidden></div>
+    <div class="muted" style="margin-top:8px">分數總和必須為 0</div>
+  </div>`;
+
+  const fillSelects = bindPlayerSelects([...main.querySelectorAll('.fPlayer')], roster, () => update());
 
   const readEntries = () => [...main.querySelectorAll('.entry')].map(r => ({
     player: r.querySelector('.fPlayer').value.trim(), raw: r.querySelector('.fScore').value.trim(),
@@ -703,6 +765,7 @@ function renderAdd(main) {
     i.value = v.startsWith('-') ? v.slice(1) : (v ? '-' + v : '-'); i.focus(); update();
   });
   if (ed) $('#fCancel').onclick = () => { state.editing = null; location.hash = 'games'; };
+  else if (pf) $('#fCancel').onclick = () => { state.prefill = null; location.hash = 'live'; }; // 不清除計分
   else $('#fClear').onclick = () => {
     main.querySelectorAll('.fPlayer, .fScore').forEach(i => { i.value = ''; });
     fillSelects(); msg(''); update();
@@ -730,10 +793,11 @@ function renderAdd(main) {
         date, rounds, entries: saved,
       });
       state.editing = null;
+      if (pf) { state.prefill = null; liveClear(); } // 存成戰績後清除計分
       await reload();
       location.hash = ed ? 'games' : 'add';
       if (!ed) {
-        render(); msg('已儲存！可以繼續記錄下一場');
+        render(); msg(pf ? '已儲存！計分已清除' : '已儲存！可以繼續記錄下一場');
         showTransfers(saved, date, '剛剛那場的轉帳方式'); // 保留顯示，直到開始輸入下一場
       }
     } catch (err) {
@@ -785,17 +849,275 @@ function showTransfers(entries, date, title = '轉帳方式') {
   };
 }
 
+// ======== 計分：同步 ========
+// 每次操作先寫進手機（localStorage）並立刻更新畫面，再在背景同步到 Google Sheet。
+// 其他人的手機在計分頁每 10 秒抓一次最新狀態。以 updatedAt 較新的為準。
+const LIVE_KEY = 'mj-live';
+const SEATS = ['東', '南', '西', '北'];
+const emptyLive = () => ({ players: [], base: 0, perTai: 0, hands: [], updatedAt: 0 });
+const live = {
+  data: emptyLive(),
+  dirty: false,      // 有尚未同步到 Sheet 的變更
+  syncing: false,
+  status: 'idle',    // idle | saving | saved | error
+  lastSyncAt: 0,
+  ui: { winner: null, loser: undefined, editId: null, showHist: false }, // loser: undefined 未選、null 自摸
+  loadLocal() {
+    try { const s = JSON.parse(store.get(LIVE_KEY)); if (s && s.data) { this.data = s.data; this.dirty = !!s.dirty; } } catch (_) {}
+  },
+  saveLocal() { store.set(LIVE_KEY, JSON.stringify({ data: this.data, dirty: this.dirty })); },
+  commit(mutate) {
+    mutate(this.data);
+    this.data.updatedAt = Math.max(Date.now(), this.data.updatedAt + 1);
+    this.dirty = true; this.saveLocal(); this.sync();
+  },
+  async sync() {
+    if (this.syncing || !this.dirty) return;
+    this.syncing = true; this.setStatus('saving');
+    const sentAt = this.data.updatedAt;
+    try {
+      const res = await api.saveLive(JSON.parse(JSON.stringify(this.data)));
+      if (res.accepted === false && res.live) {           // Sheet 上的比較新：改用 Sheet 的
+        this.data = res.live; this.dirty = false; this.saveLocal(); liveRefresh();
+      } else if (this.data.updatedAt === sentAt) {         // 送出期間沒有新的變更
+        this.dirty = false; this.saveLocal();
+      }
+      this.lastSyncAt = Date.now(); this.setStatus('saved');
+    } catch (err) {
+      const m = String(err && err.message || err);
+      this.lastError = /未知的 action/.test(m)
+        ? 'Apps Script 還是舊版本，沒有計分同步功能。請把新版 Code.gs 貼上，並在「部署 → 管理部署作業 → 編輯」選「新版本」重新部署。'
+        : /Failed to fetch|NetworkError|Load failed/i.test(m) ? '連不上伺服器，請確認網路連線。（' + m + '）'
+        : m;
+      this.setStatus('error');
+      clearTimeout(this.retryT); this.retryT = setTimeout(() => this.sync(), 5000);
+    } finally {
+      this.syncing = false;
+      if (this.dirty && this.status !== 'error') this.sync(); // 送出期間又有新操作
+    }
+  },
+  async pull() {
+    if (this.syncing || this.dirty) return;
+    try {
+      const s = await api.getLive();
+      if (this.syncing || this.dirty) return;
+      if (s && s.updatedAt > this.data.updatedAt) { this.data = s; this.saveLocal(); liveRefresh(); }
+      this.lastSyncAt = Date.now(); this.setStatus('saved');
+    } catch (_) { /* 查看用，失敗就等下一次 */ }
+  },
+  setStatus(s) {
+    this.status = s;
+    const el = $('#liveSync'); if (!el) return;
+    const t = new Date(this.data.updatedAt || Date.now());
+    el.textContent = s === 'saving' || (this.dirty && s !== 'error') ? '同步中…'
+      : s === 'error' ? '⚠ 同步失敗（點我看原因）'
+      : this.data.updatedAt ? `已同步 ✓ ${pad(t.getHours())}:${pad(t.getMinutes())}` : '';
+    el.className = 'sync ' + (s === 'error' ? 'err' : '');
+    el.onclick = s === 'error'
+      ? () => notify('同步失敗', (this.lastError || '未知錯誤') + '\n\n資料已存在這支手機上，不會遺失；每 5 秒會自動重試。')
+      : null;
+  },
+};
+function liveTotals(d) {
+  const t = Object.fromEntries(d.players.map(p => [p, 0]));
+  for (const h of d.hands) {
+    const payers = h.loser ? [h.loser] : d.players.filter(p => p !== h.winner);
+    payers.forEach(p => { t[p] -= h.amt; t[h.winner] += h.amt; });
+  }
+  return t;
+}
+// 遠端有新資料時重畫（對話框開著時不打斷）
+function liveRefresh() {
+  if (route().tab !== 'live' || document.querySelector('.modal-bg')) return;
+  const { winner, loser } = live.ui, ps = live.data.players;
+  if (winner && !ps.includes(winner)) live.ui.winner = null;
+  if (loser && !ps.includes(loser)) live.ui.loser = undefined;
+  render();
+}
+function liveClear() { live.ui = { winner: null, loser: undefined, showHist: false }; live.commit(d => Object.assign(d, emptyLive(), { updatedAt: d.updatedAt })); }
+setInterval(() => { if (route().tab === 'live' && !document.hidden) live.pull(); }, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && route().tab === 'live') live.pull(); });
+
+// ======== 頁面：計分 ========
+function renderLive(main) {
+  const d = live.data;
+  if (!d.players.length) return renderLiveSetup(main);
+  const tot = liveTotals(d), ui = live.ui, n = d.players.length;
+  const others = ui.winner ? d.players.filter(p => p !== ui.winner) : d.players.slice(0, n - 1);
+  const pickedLoser = ui.loser !== undefined;
+  // 編輯中的那一把（從明細點「編輯」進來）
+  const editIdx = ui.editId ? d.hands.findIndex(h => h.id === ui.editId) : -1;
+  if (ui.editId && editIdx < 0) ui.editId = null;
+  const eh = editIdx >= 0 ? d.hands[editIdx] : null;
+  const handText = h => `${esc(h.winner)} ${h.loser ? `胡 ${esc(h.loser)}` : '自摸'}・${h.tai} 台`;
+  main.innerHTML = `
+    <div class="card">
+      <div class="row" style="margin-bottom:10px"><h2 style="margin:0">計分中</h2>
+        <span class="muted">底 ${fmt(d.base, 0)}・每台 ${fmt(d.perTai, 0)}・${d.hands.length} 把</span>
+        <span class="spacer"></span><span id="liveSync" class="sync"></span></div>
+      <div class="live-scores">${d.players.map((p, i) => `<div class="ls">
+        <div class="muted">${SEATS[i] || ''}</div><div class="ls-name">${esc(p)}</div>
+        <div class="ls-tot ${cls(tot[p])}">${sfmt(tot[p], 0)}</div></div>`).join('')}</div>
+    </div>
+    <div class="card ${eh ? 'editing' : ''}" id="lvInput">
+      ${eh ? `<div class="edit-banner"><div><strong>修改第 ${editIdx + 1} 把</strong>
+        <div class="muted">原本：${handText(eh)}</div></div>
+        <button id="lvEditCancel">取消</button></div>` : ''}
+      <div class="step">① 誰胡？</div>
+      <div class="pick">${d.players.map(p => `<button data-win="${esc(p)}" class="${ui.winner === p ? 'on' : ''}">${esc(p)}</button>`).join('')}</div>
+      <div class="step">② 誰放槍？</div>
+      <div class="pick">${others.map(p => `<button data-lose="${esc(p)}" class="${ui.loser === p ? 'on' : ''}" ${ui.winner ? '' : 'disabled'}>${esc(p)}</button>`).join('')}
+        <button data-zimo class="${ui.loser === null ? 'on' : ''}" ${ui.winner ? '' : 'disabled'}>自摸</button></div>
+      <div class="step">③ 幾台？<span class="muted">${eh ? '按下就儲存修改' : '按下就記錄'}</span></div>
+      <div class="tai">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(t => `<button data-tai="${t}" class="${eh && eh.tai === t ? 'was' : ''}" ${pickedLoser ? '' : 'disabled'}>${t}</button>`).join('')}
+        <button data-tai="other" class="${eh && eh.tai > 9 ? 'was' : ''}" ${pickedLoser ? '' : 'disabled'}>${eh && eh.tai > 9 ? `其他（原 ${eh.tai}）` : '其他'}</button></div>
+      <div class="muted" style="margin-top:10px;min-height:20px">${!ui.winner ? '先選胡牌的人' : !pickedLoser ? '再選放槍的人，或自摸'
+        : `${ui.loser ? `${esc(ui.loser)} 付給 ${esc(ui.winner)}` : `其他 ${n - 1} 家各付給 ${esc(ui.winner)}`}：${fmt(d.base, 0)} + 台數 × ${fmt(d.perTai, 0)}`}</div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <button id="lvHist">${ui.showHist ? '收起明細' : `明細（${d.hands.length}）`}</button>
+        <span class="spacer"></span>
+        <button class="danger" id="lvClear">清除</button>
+        <button id="lvSettle">結算</button></div>
+      ${ui.showHist ? `<div style="margin-top:8px">${d.hands.length ? [...d.hands].reverse().map((h, i) => `<div class="hand">
+        <span class="muted">#${d.hands.length - i}</span>
+        <span>${handText(h)}</span><span class="spacer"></span>
+        <strong class="pos">+${fmt(h.loser ? h.amt : h.amt * (n - 1), 0)}</strong>
+        <button class="hand-edit" data-edit="${esc(h.id)}">編輯</button>
+        <button class="hand-del" data-del="${esc(h.id)}" aria-label="刪除這把">✕</button></div>`).join('')
+        : '<div class="muted" style="padding:8px 0">還沒有任何一把</div>'}</div>` : ''}
+    </div>`;
+  live.setStatus(live.status);
+
+  main.querySelectorAll('[data-win]').forEach(b => b.onclick = () => {
+    const w = b.dataset.win;
+    live.ui.winner = live.ui.winner === w ? null : w;
+    if (live.ui.loser === live.ui.winner) live.ui.loser = undefined;
+    render();
+  });
+  main.querySelectorAll('[data-lose]').forEach(b => b.onclick = () => {
+    live.ui.loser = live.ui.loser === b.dataset.lose ? undefined : b.dataset.lose; render();
+  });
+  main.querySelector('[data-zimo]').onclick = () => { live.ui.loser = live.ui.loser === null ? undefined : null; render(); };
+  main.querySelectorAll('[data-tai]').forEach(b => b.onclick = async () => {
+    let tai = b.dataset.tai;
+    if (tai === 'other') {
+      tai = await dialog({ title: '幾台？', input: '', type: 'number', placeholder: '輸入台數', okText: '記錄',
+        validate: v => /^\d+$/.test(v.trim()) ? '' : '請輸入 0 以上的整數' });
+      if (tai == null) return;
+    }
+    addHand(Number(tai));
+  });
+  $('#lvHist').onclick = () => { live.ui.showHist = !live.ui.showHist; render(); };
+  main.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+    const h = d.hands.find(x => x.id === b.dataset.edit); if (!h) return;
+    Object.assign(live.ui, { editId: h.id, winner: h.winner, loser: h.loser });
+    render();
+    $('#lvInput').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  if (eh) $('#lvEditCancel').onclick = () => {
+    Object.assign(live.ui, { editId: null, winner: null, loser: undefined }); render();
+  };
+  main.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const h = d.hands.find(x => x.id === b.dataset.del); if (!h) return;
+    const ok = await dialog({ title: '刪除這一把？', okText: '刪除', danger: true,
+      message: `${h.winner} ${h.loser ? `胡 ${h.loser}` : '自摸'}・${h.tai} 台` });
+    if (!ok) return;
+    live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); }); render();
+  });
+  $('#lvClear').onclick = async () => {
+    const ok = await dialog({ title: '清除計分？', message: '目前這局的所有分數都會被清掉，無法復原。', okText: '清除', danger: true });
+    if (!ok) return;
+    liveClear(); render();
+  };
+  $('#lvSettle').onclick = async () => {
+    if (!d.hands.length) return notify('還不能結算', '這局還沒有記錄任何一把');
+    const ok = await dialog({ title: '結束這局並結算？', okText: '結算',
+      message: `${d.hands.length} 把\n${d.players.map(p => `${p} ${sfmt(tot[p], 0)}`).join('、')}\n\n下一步確認圈數後存成戰績。` });
+    if (!ok) return;
+    state.prefill = { entries: d.players.map(p => ({ player: p, score: tot[p] })) };
+    location.hash = 'add';
+  };
+}
+function addHand(tai) {
+  const d = live.data, { winner, loser, editId } = live.ui;
+  if (editId) {                                   // 修改明細中的某一把
+    const idx = d.hands.findIndex(h => h.id === editId);
+    live.ui.editId = null; live.ui.winner = null; live.ui.loser = undefined;
+    if (idx < 0) return render();
+    const before = { ...d.hands[idx] };
+    const after = { ...before, winner, loser, tai, amt: d.base + tai * d.perTai };
+    live.commit(x => { const i = x.hands.findIndex(h => h.id === editId); if (i >= 0) x.hands[i] = after; });
+    render();
+    toast(`✓ 已修改第 ${idx + 1} 把：${loser ? `${loser} → ${winner}` : `${winner} 自摸，各家付`} ${fmt(after.amt, 0)}`, '復原', () => {
+      live.commit(x => { const i = x.hands.findIndex(h => h.id === editId); if (i >= 0) x.hands[i] = before; }); render();
+    });
+    return;
+  }
+  const h = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), winner, loser, tai, amt: d.base + tai * d.perTai };
+  live.commit(x => x.hands.push(h));
+  live.ui.winner = null; live.ui.loser = undefined;
+  render();
+  toast(`✓ 已記錄：${loser ? `${loser} → ${winner}` : `${winner} 自摸，各家付`} ${fmt(h.amt, 0)}`, '復原', () => {
+    live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); }); render();
+  });
+}
+function renderLiveSetup(main) {
+  const roster = [...new Set([...state.players, ...state.records.map(r => r.player)])];
+  let prefs = {}; try { prefs = JSON.parse(store.get('mj-live-prefs')) || {}; } catch (_) {}
+  main.innerHTML = `<div class="card">
+    <h2>開始計分</h2>
+    ${SEATS.map(s => `<label class="seat-row"><span>${s}</span><select class="lvP" data-value=""></select></label>`).join('')}
+    <div class="form-grid" style="margin-top:12px">
+      <label>底<input id="lvBase" inputmode="numeric" value="${esc(prefs.base ?? 50)}"></label>
+      <label>每台<input id="lvTai" inputmode="numeric" value="${esc(prefs.perTai ?? 20)}"></label>
+    </div>
+    <div class="msg err" id="lvMsg"></div>
+    <button class="primary block" id="lvStart">開始</button>
+    <div class="muted" style="margin-top:8px">放槍：放槍的人付「底 + 台數 × 每台」；自摸：其他每家都付這個金額。</div>
+  </div>`;
+  bindPlayerSelects([...main.querySelectorAll('.lvP')], roster);
+  $('#lvStart').onclick = () => {
+    const players = [...main.querySelectorAll('.lvP')].map(s => s.value).filter(Boolean);
+    const base = Number($('#lvBase').value), perTai = Number($('#lvTai').value);
+    const err = t => { $('#lvMsg').textContent = t; };
+    if (players.length < 2) return err('至少選 2 位玩家');
+    if (!(base >= 0) || !(perTai >= 0) || base + perTai === 0) return err('請輸入正確的底和每台金額');
+    store.set('mj-live-prefs', JSON.stringify({ base, perTai }));
+    live.ui = { winner: null, loser: undefined, showHist: false };
+    live.commit(d => Object.assign(d, { players, base, perTai, hands: [] }));
+    render();
+  };
+}
+
+// 底部提示（可帶一個動作按鈕，例如「復原」）
+function toast(text, actionText, onAction) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<span></span>${actionText ? '<button type="button"></button>' : ''}`;
+  t.querySelector('span').textContent = text;
+  if (actionText) {
+    const b = t.querySelector('button'); b.textContent = actionText;
+    b.onclick = () => { t.remove(); onAction(); };
+  }
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 6000);
+}
+
 // ======== 主流程 ========
 function render() {
   destroyCharts();
   const { tab, arg } = route();
   if (tab === 'player' && arg) state.player = arg;
   if (tab !== 'add' && state.editing) state.editing = null;
+  if (tab !== 'add' && state.prefill) state.prefill = null;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
-  $('#filterCard').hidden = tab === 'add';
+  $('#filterCard').hidden = tab === 'add' || tab === 'live';
   renderFilters();
   const main = $('#main');
-  ({ overview: renderOverview, player: renderPlayer, games: renderGames, add: renderAdd }[tab] || renderOverview)(main);
+  ({ overview: renderOverview, player: renderPlayer, games: renderGames, add: renderAdd, live: renderLive }[tab] || renderOverview)(main);
 }
 // ======== 深淺色切換：自動 → 淺色 → 深色 ========
 const THEMES = { auto: '◐ 自動', light: '☀ 淺色', dark: '☾ 深色' };
@@ -824,6 +1146,8 @@ async function reload() {
 (async () => {
   $('#demoBadge').hidden = !!API_URL;
   state.preset = 'all';
+  live.loadLocal();                 // 計分：先用手機上的資料，再背景同步
+  if (live.dirty) live.sync(); else live.pull();
   try { await reload(); render(); }
   catch (err) { $('#main').innerHTML = `<div class="card empty">讀取失敗：${esc(err.message)}<br><button onclick="location.reload()">重新整理</button></div>`; }
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rerenderCharts);
