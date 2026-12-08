@@ -1019,15 +1019,13 @@ function renderLive(main) {
     : ui.winner === D ? `；${esc(D)} 是莊家，${ui.loser ? '' : '每家'}多付 ${dt} 台`
     : ui.loser === D ? `；${esc(D)} 是莊家，多付 ${dt} 台`
     : ui.loser === null ? `；莊家 ${esc(D)} 多付 ${dt} 台` : '';
-  const wind = i => rp.on ? SEATS[(i - rp.dealerIdx + n) % n] || '' : SEATS[i] || '';
   main.innerHTML = `
     <div class="card">
       <div class="row" style="margin-bottom:10px"><h2 style="margin:0">計分中</h2>
         <span class="muted">底 ${fmt(d.base, 0)}・每台 ${fmt(d.perTai, 0)}・${d.hands.length} 把</span>
         <span class="spacer"></span><span id="liveSync" class="sync"></span></div>
       <div class="live-scores">${d.players.map((p, i) => `<div class="ls ${rp.on && i === rp.dealerIdx ? 'dealer' : ''}">
-        <div class="muted">${wind(i)}${rp.on && i === rp.dealerIdx ? `<span class="badge">莊${rp.streak ? ` 連${rp.streak}` : ''}</span>` : ''}</div>
-        <div class="ls-name">${esc(p)}</div>
+        <div class="ls-name">${esc(p)}${rp.on && i === rp.dealerIdx ? `<span class="badge">莊${rp.streak ? ` 連${rp.streak}` : ''}</span>` : ''}</div>
         <div class="ls-tot ${cls(tot[p])}">${sfmt(tot[p], 0)}</div></div>`).join('')}</div>
       ${rp.on ? `<div class="row dealer-row"><span>${rp.wind}風圈・莊家 <strong>${esc(rp.dealer)}</strong>${rp.streak ? ` 連${rp.streak}` : ''}</span>
         <span class="spacer"></span><button id="lvDealer">調整莊家</button></div>` : ''}
