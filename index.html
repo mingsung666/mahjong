@@ -110,6 +110,7 @@ td a { color: var(--accent); text-decoration: none; }
 .game:last-child { border-bottom: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.chip .cnt { margin-left: 6px; font-size: 12px; color: var(--ink-2); }
 .hist { padding: 12px 0; border-bottom: 1px solid var(--grid); }
 .hist:last-of-type { border-bottom: 0; }
 .hist-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -150,6 +151,7 @@ button.danger-fill { background: #d32f2f; color: #fff; }
 .ls .muted { font-size: 12px; }
 .ls-name { font-weight: 600; font-size: 16px; }
 .ls-tot { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ls-cnt { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .step { font-size: 14px; color: var(--ink-2); margin: 14px 0 8px; display: flex; gap: 8px; align-items: baseline; }
 .step:first-child { margin-top: 0; }
 .step .muted { font-size: 12px; }
@@ -364,7 +366,9 @@ const demo = {
       const id = b.game_id || 'demo-' + Date.now();
       b.entries.forEach(e => {
         if (!d.players.includes(e.player)) d.players.push(e.player);
-        d.records.push({ game_id: id, date: b.date, player: e.player, rounds: Number(b.rounds), score: Number(e.score) });
+        const c = k => (e[k] == null || e[k] === '' ? null : Number(e[k]));
+        d.records.push({ game_id: id, date: b.date, player: e.player, rounds: Number(b.rounds), score: Number(e.score),
+          hu: c('hu'), zimo: c('zimo'), fang: c('fang') });
       });
     }
     // 與後端相同：已無任何對局的玩家移出名單
@@ -375,11 +379,15 @@ const demo = {
 };
 
 // ======== 資料計算 ========
+// 胡牌／自摸／放槍次數：只有從「計分」結算的場次有，其他是 null
+const cnt = r => ({ hu: r.hu ?? null, zimo: r.zimo ?? null, fang: r.fang ?? null });
+const hasCnt = e => e.hu != null;
+const cntText = e => `胡${e.hu} 摸${e.zimo} 槍${e.fang}`;
 function allGames() {
   const map = new Map();
   for (const r of state.records) {
     if (!map.has(r.game_id)) map.set(r.game_id, { id: r.game_id, date: r.date, rounds: r.rounds, entries: [] });
-    map.get(r.game_id).entries.push({ player: r.player, score: r.score });
+    map.get(r.game_id).entries.push({ player: r.player, score: r.score, ...cnt(r) });
   }
   const games = [...map.values()];
   for (const g of games) {
@@ -394,9 +402,11 @@ function filteredGames() { return allGames().filter(g => inRange(g.date)); }
 function computeStats(games) {
   const m = new Map();
   for (const g of games) for (const e of g.entries) {
-    if (!m.has(e.player)) m.set(e.player, { player: e.player, games: 0, rounds: 0, total: 0, wins: 0, firsts: 0, rankSum: 0 });
+    if (!m.has(e.player)) m.set(e.player, { player: e.player, games: 0, rounds: 0, total: 0, wins: 0, firsts: 0, rankSum: 0,
+      cGames: 0, hu: 0, zimo: 0, fang: 0 });
     const s = m.get(e.player);
     s.games++; s.rounds += g.rounds; s.total += e.score; s.rankSum += e.rank;
+    if (hasCnt(e)) { s.cGames++; s.hu += e.hu; s.zimo += e.zimo; s.fang += e.fang; }
     if (e.score > 0) s.wins++;
     if (e.rank === 1) s.firsts++;
   }
@@ -407,6 +417,10 @@ function computeStats(games) {
     winRate: s.wins / s.games,
     firstRate: s.firsts / s.games,
     avgRank: s.rankSum / s.games,
+    // 場均次數：只除以有次數紀錄的場數；完全沒有紀錄時是 null
+    huPer: s.cGames ? s.hu / s.cGames : null,
+    zimoPer: s.cGames ? s.zimo / s.cGames : null,
+    fangPer: s.cGames ? s.fang / s.cGames : null,
   }));
 }
 
@@ -471,12 +485,19 @@ const SORTS = {
   avgGame: ['場均分數', s => sfmt(s.avgGame)],
   winRate: ['勝率', s => pct(s.winRate)],
   avgRank: ['平均名次', s => fmt(s.avgRank, 2)],
+  huPer: ['場均胡', s => perText(s.huPer)],
+  zimoPer: ['場均自摸', s => perText(s.zimoPer)],
+  fangPer: ['場均放槍', s => perText(s.fangPer)],
 };
+const ASC_SORTS = ['avgRank', 'fangPer'];          // 越小越好
+const CNT_SORTS = ['huPer', 'zimoPer', 'fangPer']; // 只算有次數紀錄的場次
+const perText = v => (v == null ? '—' : fmt(v, 2));
 function renderOverview(main) {
   const stats = computeStats(filteredGames());
   if (!stats.length) { main.innerHTML = `<div class="card empty">這段期間沒有對局紀錄</div>`; return; }
   const key = SORTS[state.ovSort] ? state.ovSort : 'total';
-  stats.sort((a, b) => key === 'avgRank' ? a[key] - b[key] : b[key] - a[key]);
+  // 沒有次數紀錄的玩家排在最後
+  stats.sort((a, b) => (a[key] == null) - (b[key] == null) || (ASC_SORTS.includes(key) ? a[key] - b[key] : b[key] - a[key]));
   const signed = ['total', 'perRound', 'avgGame'].includes(key);
   main.innerHTML = `<div class="card">
     <div class="row" style="margin-bottom:4px"><h2 style="margin:0">排行榜</h2><span class="spacer"></span>
@@ -490,12 +511,14 @@ function renderOverview(main) {
       </div>
       <div class="rk-val">
         <div class="big ${signed ? cls(s[key]) : ''}">${SORTS[key][1](s)}</div>
-        <div class="muted">${key === 'perRound'
+        <div class="muted">${CNT_SORTS.includes(key) ? `${s.cGames} 場有紀錄`
+          : key === 'perRound'
           ? `累計 <span class="${cls(s.total)}">${sfmt(s.total, 0)}</span>`
           : `每圈 <span class="${cls(s.perRound)}">${sfmt(s.perRound)}</span>`}</div>
       </div>
     </a>`).join('')}
-    <div class="muted" style="margin-top:8px">勝率 = 該場分數為正的比例。點玩家可查看個人頁面。</div>
+    <div class="muted" style="margin-top:8px">勝率 = 該場分數為正的比例。${CNT_SORTS.includes(key)
+      ? '胡／自摸／放槍只統計從「計分」結算的場次。' : ''}點玩家可查看個人頁面。</div>
   </div>`;
   $('#sortSel').onchange = e => { state.ovSort = e.target.value; render(); };
 }
@@ -527,7 +550,10 @@ function renderPlayer(main) {
       ${kpi('場均分數', sfmt(s.avgGame), cls(s.avgGame))}${kpi('總圈數', fmt(s.rounds, 0))}
       ${kpi('累計分數', sfmt(s.total, 0), cls(s.total))}${kpi('每圈平均分', sfmt(s.perRound), cls(s.perRound))}
       ${kpi('第一名率', pct(s.firstRate))}${kpi('總場數', fmt(s.games, 0))}
+      ${s.cGames ? `${kpi('場均胡', perText(s.huPer))}${kpi('場均自摸', perText(s.zimoPer))}
+      ${kpi('場均放槍', perText(s.fangPer))}${kpi('有次數的場數', fmt(s.cGames, 0))}` : ''}
     </div>
+    ${s.cGames ? '<div class="muted" style="margin:-8px 0 16px">胡／自摸／放槍只統計從「計分」結算的場次。</div>' : ''}
     <div class="card">
       <div class="row" style="margin-bottom:12px"><h2 style="margin:0">月度趨勢</h2><span class="spacer"></span>
         <div class="seg"><button data-trend="monthly" class="${state.trend === 'monthly' ? 'on' : ''}">每月分數</button><button data-trend="cumulative" class="${state.trend === 'cumulative' ? 'on' : ''}">累計走勢</button></div>
@@ -582,7 +608,7 @@ function renderPlayer(main) {
   $('#pHist').innerHTML = rows.map(g => { const e = g.entries.find(x => x.player === p); return `<div class="hist">
       <div class="hist-top">
         <div><div class="hist-date">${g.date}</div>
-          <div class="muted">${g.rounds} 圈・<span class="rank r${e.rank}">第 ${e.rank} 名</span></div></div>
+          <div class="muted">${g.rounds} 圈・<span class="rank r${e.rank}">第 ${e.rank} 名</span>${hasCnt(e) ? `・${cntText(e)}` : ''}</div></div>
         <div class="hist-score"><div class="big ${cls(e.score)}">${sfmt(e.score, 0)}</div>
           <div class="muted">每圈 <span class="${cls(e.score)}">${sfmt(e.score / g.rounds)}</span></div></div>
       </div>
@@ -611,7 +637,7 @@ function renderGames(main) {
     ${rows.map(g => `<div class="game">
       <div class="row"><strong>${g.date}</strong><span class="muted">${g.rounds} 圈</span><span class="spacer"></span>
         <button data-edit="${esc(g.id)}">修改</button><button class="danger" data-del="${esc(g.id)}">刪除</button></div>
-      <div class="chips">${g.entries.map(e => `<span class="chip">${esc(e.player)} <span class="${cls(e.score)}">${sfmt(e.score, 0)}</span></span>`).join('')}</div>
+      <div class="chips">${g.entries.map(e => `<span class="chip">${esc(e.player)} <span class="${cls(e.score)}">${sfmt(e.score, 0)}</span>${hasCnt(e) ? `<small class="cnt">${cntText(e)}</small>` : ''}</span>`).join('')}</div>
     </div>`).join('')}
     ${pager(state.gPage, pages, 'g')}</div>`;
   bindPager('g');
@@ -625,9 +651,36 @@ function renderGames(main) {
       message: `${g.date}・${g.rounds} 圈\n${g.entries.map(e => `${e.player} ${sfmt(e.score, 0)}`).join('、')}`,
     });
     if (!yes) return;
-    b.disabled = true;
-    try { await api.post({ action: 'deleteGame', game_id: g.id }); await reload(); }
-    catch (err) { notify('刪除失敗', err.message); b.disabled = false; }
+    deleteGameOptimistic(g);
+  });
+}
+// 刪除：畫面先拿掉，背景再送到 Sheet；可在提示中「復原」（用原本的 game_id 寫回）
+function deleteGameOptimistic(g) {
+  const removed = state.records.filter(r => r.game_id === g.id);
+  const prevPlayers = [...state.players];
+  const drop = () => {
+    state.records = state.records.filter(r => r.game_id !== g.id);
+    // 與後端相同：已經沒有任何對局的玩家移出名單
+    const names = new Set(removed.map(r => r.player));
+    state.players = state.players.filter(p => !names.has(p) || state.records.some(r => r.player === p));
+  };
+  const restore = () => {
+    state.records = state.records.filter(r => r.game_id !== g.id).concat(removed);
+    state.players = [...new Set([...state.players, ...prevPlayers.filter(p => removed.some(r => r.player === p))])];
+  };
+  drop(); render();
+  const req = api.post({ action: 'deleteGame', game_id: g.id });
+  req.catch(err => { restore(); render(); notify('刪除失敗', err.message + '\n\n這場已經放回列表。'); });
+  toast(`✓ 已刪除 ${g.date} 那場`, '復原', async () => {
+    try { await req; } catch (_) { return; } // 刪除本來就失敗了，已經放回
+    restore(); render();
+    try {
+      await api.post({ action: 'updateGame', game_id: g.id, date: g.date, rounds: g.rounds,
+        entries: g.entries.map(e => ({ player: e.player, score: e.score, ...cnt(e) })) });
+    } catch (err) {
+      notify('復原失敗', err.message);
+      try { await reload(); render(); } catch (_) {}
+    }
   });
 }
 // 自訂對話框：取代 prompt / confirm / alert
@@ -740,7 +793,7 @@ function renderAdd(main) {
   while (entries.length < 4) entries.push({ player: '', score: '' });
   main.innerHTML = `<div class="card">
     <h2>${ed ? '修改對局' : pf ? '結算存成戰績' : '記錄一場'}</h2>
-    ${pf ? '<div class="muted" style="margin:-6px 0 12px">分數已從計分頁帶入，請確認<strong>圈數</strong>後送出。送出後計分會自動清除。</div>' : ''}
+    ${pf ? '<div class="muted" style="margin:-6px 0 12px">分數已從計分頁帶入，請確認<strong>圈數</strong>後送出。胡、自摸、放槍次數會一起存。送出後計分會自動清除。</div>' : ''}
     <div class="form-grid">
       <label>日期<input type="date" id="fDate" value="${ed ? ed.date : ymd(new Date())}"></label>
       <label>圈數<input type="number" id="fRounds" min="1" step="1" inputmode="numeric" value="${ed ? ed.rounds : pf && pf.rounds ? pf.rounds : 4}"></label>
@@ -805,7 +858,9 @@ function renderAdd(main) {
 
     const btn = $('#fSave'); btn.disabled = true; msg('儲存中…');
     try {
-      const saved = es.map(e => ({ player: e.player, score: Number(e.raw) }));
+      // 次數從計分頁或原本的紀錄帶過來（依玩家名字對應；換了玩家就沒有次數）
+      const src = new Map((ed ? ed.entries : pf ? pf.entries : []).map(e => [e.player, e]));
+      const saved = es.map(e => ({ player: e.player, score: Number(e.raw), ...(src.has(e.player) ? cnt(src.get(e.player)) : {}) }));
       await api.post({
         action: ed ? 'updateGame' : 'addGame', game_id: ed ? ed.id : undefined,
         date, rounds, entries: saved,
@@ -943,6 +998,7 @@ const live = {
 function liveReplay(d) {
   const n = d.players.length, on = d.dealer0 != null; // 舊牌局沒有 dealer0：不算莊家台
   const t = Object.fromEntries(d.players.map(p => [p, 0]));
+  const counts = Object.fromEntries(d.players.map(p => [p, { hu: 0, zimo: 0, fang: 0 }]));
   let di = on ? d.dealer0 : -1, streak = 0, passes = 0;
   const rows = d.hands.map(h => {
     const r = { h, dealer: on ? d.players[di] : null, streak, extra: 0, pay: {}, gain: 0 };
@@ -952,6 +1008,9 @@ function liveReplay(d) {
     }
     if (h.draw) { if (on) streak++; return r; }
     const dt = 1 + 2 * streak;
+    // 胡、摸、槍互不重疊：胡 = 胡別人放的槍（不含自摸）
+    if (counts[h.winner]) counts[h.winner][h.loser ? 'hu' : 'zimo']++;
+    if (h.loser && counts[h.loser]) counts[h.loser].fang++;
     const payers = h.loser ? [h.loser] : d.players.filter(p => p !== h.winner);
     payers.forEach(p => {
       const ex = on && (h.winner === r.dealer || p === r.dealer) ? dt : 0;
@@ -962,7 +1021,7 @@ function liveReplay(d) {
     if (on) { if (h.winner === r.dealer) streak++; else { di = (di + 1) % n; streak = 0; passes++; } }
     return r;
   });
-  return { totals: t, rows, on, dealerIdx: di, dealer: on ? d.players[di] : null, streak,
+  return { totals: t, counts, rows, on, dealerIdx: di, dealer: on ? d.players[di] : null, streak,
     wind: on ? SEATS[Math.floor(passes / n) % 4] : '', rounds: Math.max(1, Math.ceil(passes / n)) };
 }
 const liveTotals = d => liveReplay(d).totals;
@@ -1026,7 +1085,8 @@ function renderLive(main) {
         <span class="spacer"></span><span id="liveSync" class="sync"></span></div>
       <div class="live-scores">${d.players.map((p, i) => `<div class="ls ${rp.on && i === rp.dealerIdx ? 'dealer' : ''}">
         <div class="ls-name">${esc(p)}${rp.on && i === rp.dealerIdx ? `<span class="badge">莊${rp.streak ? ` 連${rp.streak}` : ''}</span>` : ''}</div>
-        <div class="ls-tot ${cls(tot[p])}">${sfmt(tot[p], 0)}</div></div>`).join('')}</div>
+        <div class="ls-tot ${cls(tot[p])}">${sfmt(tot[p], 0)}</div>
+        <div class="ls-cnt">${cntText(rp.counts[p])}</div></div>`).join('')}</div>
       ${rp.on ? `<div class="row dealer-row"><span>${rp.wind}風圈・莊家 <strong>${esc(rp.dealer)}</strong>${rp.streak ? ` 連${rp.streak}` : ''}</span>
         <span class="spacer"></span><button id="lvDealer">調整莊家</button></div>` : ''}
     </div>
@@ -1091,7 +1151,7 @@ function renderLive(main) {
     const ok = await dialog({ title: '結束這局並結算？', okText: '結算',
       message: `${d.hands.length} 把${rp.on ? `・約 ${rp.rounds} 圈` : ''}\n${d.players.map(p => `${p} ${sfmt(tot[p], 0)}`).join('、')}\n\n下一步確認圈數後存成戰績。` });
     if (!ok) return;
-    state.prefill = { entries: d.players.map(p => ({ player: p, score: tot[p] })), rounds: rp.on ? rp.rounds : null };
+    state.prefill = { entries: d.players.map(p => ({ player: p, score: tot[p], ...rp.counts[p] })), rounds: rp.on ? rp.rounds : null };
     location.hash = 'add';
   };
 }
