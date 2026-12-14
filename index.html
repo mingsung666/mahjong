@@ -145,7 +145,8 @@ td a { color: var(--accent); text-decoration: none; }
 .modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.55);
   display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade .15s ease-out; }
 .modal { width: 100%; max-width: 360px; background: var(--surface); border-radius: 16px; padding: 22px 20px 18px;
-  box-shadow: 0 0 0 1px var(--border), 0 16px 40px rgba(0,0,0,.35); animation: pop .15s ease-out; }
+  box-shadow: 0 0 0 1px var(--border), 0 16px 40px rgba(0,0,0,.35); animation: pop .15s ease-out;
+  max-height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; } /* 內容比螢幕高時在框內滑動 */
 .modal h3 { margin: 0 0 6px; font-size: 18px; }
 .modal-msg { margin: 0 0 4px; color: var(--ink-2); white-space: pre-line; font-size: 14px; }
 .modal-in { width: 100%; margin-top: 12px; padding: 10px 12px; font-size: 16px; border-radius: 10px; }
@@ -522,7 +523,9 @@ function chartBase() {
 
 // ======== 總覽稱號 ========
 // 在目前篩選的期間裡比較所有人，每個稱號頒給最突出的人（同分一起拿）。good = 紅、bad = 藍
+// 第四欄 recent = 看「這個人在期間內自己最後打的 3 場」
 const TITLE_MIN_GAMES = 3; // 勝率、「平均每將」類：期間內至少要有幾場（平均每將類只算從計分結算的場次）
+const TITLE_RECENT = 3;    // 「最近幾場」類看幾場
 const TITLE_INFO = [
   ['good', '🥇 第一名專業戶', '拿第一名最多次'],
   ['good', '👑 常勝將軍', '勝率最高（贏錢場數 ÷ 出席場數）'],
@@ -534,25 +537,42 @@ const TITLE_INFO = [
   ['good', '🐉 台數之王', '胡過最大的一把'],
   ['good', '🤖 連莊之王', '連莊連最多'],
   ['good', '📅 全勤獎', '出席場數最多'],
-  ['good', '📈 手氣正旺', '最近 3 場都贏錢'],
+  ['good', '📈 手氣正旺', '最近 3 場都贏錢', 'recent'],
+  ['good', '🏆 三連霸', '最近 3 場都拿第一名', 'recent'],
+  ['good', '🧗 越打越旺', '最近 3 場分數一場比一場高，而且最後一場贏錢', 'recent'],
+  ['good', '🌱 觸底反彈', '最近 3 場前兩場輸錢，最後一場贏錢', 'recent'],
+  ['good', '💰 吸金中', '最近 3 場加起來贏最多', 'recent'],
+  ['good', '✨ 自摸連發', '最近 3 場平均每將自摸至少 3 次', 'recent'],
+  ['good', '💧 滴水不漏', '最近 3 場每場放槍都不到平均每將 2 槍', 'recent'],
   ['bad', '🏧 提款機', '總共輸最多'],
   ['bad', '🕳️ 一夜破產', '單場輸最多'],
   ['bad', '💣 人體砲台', '平均每將放槍最多'],
-  ['bad', '🥶 手氣冰冷', '最近 3 場都輸錢'],
+  ['bad', '🥶 手氣冰冷', '最近 3 場都輸錢', 'recent'],
+  ['bad', '🐢 三連墊底', '最近 3 場都最後一名', 'recent'],
+  ['bad', '📉 越打越冷', '最近 3 場分數一場比一場低，而且最後一場輸錢', 'recent'],
+  ['bad', '🎢 樂極生悲', '最近 3 場前兩場贏錢，最後一場輸錢', 'recent'],
+  ['bad', '🩸 大失血中', '最近 3 場加起來輸最多', 'recent'],
+  ['bad', '❄️ 自摸荒', '最近 3 場平均每將自摸不到 1 次', 'recent'],
+  ['bad', '🧨 砲火連發', '最近 3 場每場都是那場放槍最多的人', 'recent'],
 ];
 // 回傳 Map<player, [{ kind, tag, desc, why }]>，照 TITLE_INFO 的順序
 function periodTitles(games) {
   const P = new Map();
   for (const g of [...games].reverse()) {           // 由舊到新
     const jiang = g.jiang || Math.max(1, Math.ceil(g.rounds / 4));
+    const lo = Math.min(...g.entries.map(e => e.score));
+    const fangMax = Math.max(0, ...g.entries.filter(hasCnt).map(e => e.fang));
     for (const e of g.entries) {
       if (!P.has(e.player)) P.set(e.player, { player: e.player, games: 0, total: 0, firsts: 0, wins: 0, best: -Infinity, worst: Infinity,
-        run: 0, maxRun: 0, scores: [], cGames: 0, cJiang: 0, hu: 0, zimo: 0, fang: 0, maxTai: null, maxStreak: null });
+        run: 0, maxRun: 0, recent: [], cGames: 0, cJiang: 0, hu: 0, zimo: 0, fang: 0, maxTai: null, maxStreak: null });
       const s = P.get(e.player);
-      s.games++; s.total += e.score; s.scores.push(e.score); if (e.score > 0) s.wins++;
+      s.games++; s.total += e.score; if (e.score > 0) s.wins++;
       if (e.rank === 1 && e.score > 0) s.firsts++;
       s.best = Math.max(s.best, e.score); s.worst = Math.min(s.worst, e.score);
       s.run = e.score > 0 ? s.run + 1 : 0; s.maxRun = Math.max(s.maxRun, s.run);
+      // 每一場的紀錄（最近幾場類用）：第一 / 最後一名都不算 0 分的
+      s.recent.push({ score: e.score, rank: e.rank, first: e.rank === 1 && e.score > 0, last: e.score === lo && e.score < 0,
+        cnt: hasCnt(e), jiang, zimo: e.zimo, fang: e.fang, fangTop: hasCnt(e) && fangMax > 0 && e.fang === fangMax });
       if (hasCnt(e)) { s.cGames++; s.cJiang += jiang; s.hu += e.hu; s.zimo += e.zimo; s.fang += e.fang; }
       if (e.maxTai != null) s.maxTai = Math.max(s.maxTai ?? 0, e.maxTai);
       if (e.maxStreak != null) s.maxStreak = Math.max(s.maxStreak ?? 0, e.maxStreak);
@@ -574,7 +594,19 @@ function periodTitles(games) {
       out.get(s.player).push({ kind, tag, desc, why: why(s) });
     }
   };
-  const last3 = s => s.scores.slice(-3);
+  // 最近幾場：打不到 TITLE_RECENT 場的人回傳 null
+  const R = s => (s.recent.length >= TITLE_RECENT ? s.recent.slice(-TITLE_RECENT) : null);
+  const RC = s => (R(s) && R(s).every(r => r.cnt) ? R(s) : null);      // 還要每場都有計分紀錄
+  const when = test => ps.filter(s => R(s) && test(R(s), s));
+  const whenC = test => ps.filter(s => RC(s) && test(RC(s), s));
+  const sum = s => R(s) && R(s).reduce((a, r) => a + r.score, 0);
+  const zPer = s => RC(s).reduce((a, r) => a + r.zimo, 0) / RC(s).reduce((a, r) => a + r.jiang, 0);
+  const scoresWhy = s => `最近 ${TITLE_RECENT} 場：${R(s).map(r => sfmt(r.score, 0)).join('、')}`;
+  const ranksWhy = s => `最近 ${TITLE_RECENT} 場：${R(s).map(r => `第 ${r.rank}`).join('、')} 名`;
+  const listWhy = (k, unit, label) => s => `最近 ${TITLE_RECENT} 場${label}：${RC(s).map(r => r[k]).join('、')} ${unit}`;
+  const up = r => r.every((x, i) => !i || x.score > r[i - 1].score), down = r => r.every((x, i) => !i || x.score < r[i - 1].score);
+  const end = r => r[r.length - 1].score, before = r => r.slice(0, -1);
+
   give('🥇 第一名專業戶', top(s => s.firsts, v => v > 0), s => `拿了 ${s.firsts} 次第一`);
   give('👑 常勝將軍', top(s => (s.games >= TITLE_MIN_GAMES ? s.wins / s.games : null), v => v > 0),
     s => `${s.games} 場贏 ${s.wins} 場，勝率 ${pct(s.wins / s.games)}`);
@@ -587,19 +619,32 @@ function periodTitles(games) {
   give('🤖 連莊之王', top(s => s.maxStreak, v => v > 0), s => `最高連到連 ${s.maxStreak}`);
   const att = top(s => s.games, () => true);
   if (att.length < ps.length) give('📅 全勤獎', att, s => `來了 ${s.games} 場`); // 大家一樣多就不頒
-  give('📈 手氣正旺', ps.filter(s => s.scores.length >= 3 && last3(s).every(v => v > 0)),
-    s => `最近 3 場：${last3(s).map(v => sfmt(v, 0)).join('、')}`);
+  give('📈 手氣正旺', when(r => r.every(x => x.score > 0)), scoresWhy);
+  give('🏆 三連霸', when(r => r.every(x => x.first)), ranksWhy);
+  give('🧗 越打越旺', when(r => up(r) && end(r) > 0), scoresWhy);
+  give('🌱 觸底反彈', when(r => before(r).every(x => x.score < 0) && end(r) > 0), scoresWhy);
+  give('💰 吸金中', top(sum, v => v > 0), s => `最近 ${TITLE_RECENT} 場共 ${sfmt(sum(s), 0)}`);
+  give('✨ 自摸連發', whenC((r, s) => zPer(s) >= 3), s => `最近 ${TITLE_RECENT} 場平均每將自摸 ${fmt(zPer(s), 2)} 次`);
+  give('💧 滴水不漏', whenC(r => r.every(x => x.fang < 2 * x.jiang)), listWhy('fang', '槍', '放槍'));
   give('🏧 提款機', top(s => s.total, v => v < 0, true), s => `總共 ${sfmt(s.total, 0)}`);
   give('🕳️ 一夜破產', top(s => s.worst, v => v < 0, true), s => `單場 ${sfmt(s.worst, 0)}`);
   give('💣 人體砲台', top(s => per(s, 'fang'), v => v > 0), s => `平均每將放 ${fmt(per(s, 'fang'), 2)} 槍`);
-  give('🥶 手氣冰冷', ps.filter(s => s.scores.length >= 3 && last3(s).every(v => v < 0)),
-    s => `最近 3 場：${last3(s).map(v => sfmt(v, 0)).join('、')}`);
+  give('🥶 手氣冰冷', when(r => r.every(x => x.score < 0)), scoresWhy);
+  give('🐢 三連墊底', when(r => r.every(x => x.last)), ranksWhy);
+  give('📉 越打越冷', when(r => down(r) && end(r) < 0), scoresWhy);
+  give('🎢 樂極生悲', when(r => before(r).every(x => x.score > 0) && end(r) < 0), scoresWhy);
+  give('🩸 大失血中', top(sum, v => v < 0, true), s => `最近 ${TITLE_RECENT} 場共 ${sfmt(sum(s), 0)}`);
+  give('❄️ 自摸荒', whenC((r, s) => zPer(s) < 1), s => `最近 ${TITLE_RECENT} 場平均每將自摸 ${fmt(zPer(s), 2)} 次`);
+  give('🧨 砲火連發', whenC(r => r.every(x => x.fangTop)), listWhy('fang', '槍', '放槍'));
+  // 照 TITLE_INFO 的順序（好的在前）
+  const idx = t => TITLE_INFO.findIndex(x => x[1] === t.tag);
+  for (const list of out.values()) list.sort((a, b) => idx(a) - idx(b));
   return out;
 }
-const titleHelp = () => dialog({ title: '總覽稱號', okText: '知道了', cancelText: '',
-  message: [['good', '🔴 好稱號'], ['bad', '🔵 壞稱號']].map(([k, h]) =>
-    h + '\n' + TITLE_INFO.filter(x => x[0] === k).map(([, t, d]) => `${t}：${d}`).join('\n')).join('\n\n') +
-    `\n\n稱號跟著上面選的期間變；同分一起拿。\n胡、自摸、放槍、台數、連莊相關的稱號只算從「計分」結算的場次，「平均每將」類要至少 ${TITLE_MIN_GAMES} 場這種紀錄。\n常勝將軍要至少打 ${TITLE_MIN_GAMES} 場。` });
+const titleHelp = () => dialog({ title: '稱號說明', okText: '知道了', cancelText: '',
+  message: [['good', false, '🔴 好稱號・整段期間'], ['good', true, '🔴 好稱號・最近 3 場'],
+    ['bad', false, '🔵 壞稱號・整段期間'], ['bad', true, '🔵 壞稱號・最近 3 場']].map(([k, rec, h]) =>
+    h + '\n' + TITLE_INFO.filter(x => x[0] === k && !!x[3] === rec).map(([, t, d]) => `${t}：${d}`).join('\n')).join('\n\n') });
 
 // ======== 頁面：總覽 ========
 const SORTS = {
@@ -628,6 +673,7 @@ function renderOverview(main) {
   const signed = ['total', 'perRound', 'avgGame'].includes(key);
   main.innerHTML = `<div class="card">
     <div class="row" style="margin-bottom:4px"><h2 style="margin:0">排行榜</h2><span class="spacer"></span>
+      <button class="tag-help" id="tagHelp">稱號說明</button>
       <select id="sortSel" aria-label="排序依據">${Object.entries(SORTS).map(([k, [l]]) =>
         `<option value="${k}" ${k === key ? 'selected' : ''}>依${l}</option>`).join('')}</select></div>
     ${stats.map((s, i) => `<div class="rk-item"><a class="rk" href="#player/${encodeURIComponent(s.player)}">
@@ -650,7 +696,7 @@ function renderOverview(main) {
       ? '胡／自摸／放槍只統計從「計分」結算的場次。' : ''}${key === 'maxTai'
       ? '最高台數只統計從「計分」結算的場次，看結果：(台數＋莊家台) × 豹子倍數。' : ''}${key === 'maxStreak'
       ? '最高連莊只統計從「計分」結算的場次（流局連莊也算）。' : ''}點玩家可查看個人頁面。
-      <button class="tag-help" id="tagHelp">稱號說明</button></div>
+</div>
   </div>`;
   $('#tagHelp').onclick = titleHelp;
   // 點稱號：顯示條件，以及這個人為什麼拿到
@@ -667,11 +713,15 @@ function renderPlayer(main) {
   // 只列出有對局紀錄的玩家
   const names = [...new Set(state.records.map(r => r.player))];
   if (!names.length) { main.innerHTML = `<div class="card empty">還沒有任何對局紀錄</div>`; return; }
-  if (!state.player || !names.includes(state.player)) {
-    const st = computeStats(games).sort((a, b) => b.total - a.total);
-    state.player = st[0]?.player || names[0] || '';
+  // 沒指定玩家時：先用這支手機上次看的人，沒有的話用累計分數最高的人
+  // （自動選的人不記，免得之後排名變了還一直顯示舊的第一名）
+  let p = state.player;
+  if (p && names.includes(p)) store.set('mj-player', p); // 有選過（下拉選單、連結、改名）就記在這支手機
+  else {
+    const last = store.get('mj-player');
+    p = last && names.includes(last) ? last
+      : computeStats(games).sort((a, b) => b.total - a.total)[0]?.player || names[0] || '';
   }
-  const p = state.player;
   const mine = games.filter(g => g.entries.some(e => e.player === p));
   const s = computeStats(mine).find(x => x.player === p);
   // 稱號（跟總覽一樣，跟所有人比）、這段期間每場拿到的標籤
@@ -851,7 +901,7 @@ function gameTags(games) {
   }
   return out;
 }
-const tagHelp = () => dialog({ title: '對局標籤', okText: '知道了', cancelText: '',
+const tagHelp = () => dialog({ title: '標籤說明', okText: '知道了', cancelText: '',
   message: [['good', '🔴 好標籤'], ['bad', '🔵 壞標籤']].map(([k, h]) =>
     h + '\n' + TAG_INFO.filter(x => x[0] === k).map(([, t, d]) => `${t}：${d}`).join('\n')).join('\n\n') +
     '\n\n牌桌霸主、散財童子以外的標籤，只有從「計分」結算的場次才有。' });
@@ -966,7 +1016,7 @@ function dialog({ title, message = '', input = null, type = 'text', placeholder 
     bg.addEventListener('click', e => { if (e.target === bg) close(null); });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(bg);
-    if (inp) { inp.focus(); inp.select(); } else bg.querySelector('.m-ok').focus();
+    if (inp) { inp.focus(); inp.select(); } else bg.querySelector('.m-ok').focus({ preventScroll: true }); // 長的說明從頂端開始看
   });
 }
 const notify = (title, message) => dialog({ title, message, okText: '知道了', cancelText: null });
