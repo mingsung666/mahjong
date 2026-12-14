@@ -111,6 +111,14 @@ td a { color: var(--accent); text-decoration: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .chip .cnt { margin-left: 6px; font-size: 12px; color: var(--ink-2); }
+.tags { margin-top: 8px; display: grid; gap: 4px; }
+.tag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tag-who { min-width: 3.5em; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.tag { padding: 1px 8px; border: 0; border-radius: 6px; background: var(--grid); color: inherit; font: inherit; font-size: 12px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+.tag.good { background: color-mix(in srgb, var(--pos) 16%, transparent); color: var(--pos-text); }
+.tag.bad { background: color-mix(in srgb, var(--neg) 16%, transparent); color: var(--neg-text); }
+.tag:active { opacity: .6; }
+.tag-help { border: 0; background: none; padding: 4px 0; font-size: 13px; color: var(--ink-2); text-decoration: underline; }
 .hist { padding: 12px 0; border-bottom: 1px solid var(--grid); }
 .hist:last-of-type { border-bottom: 0; }
 .hist-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -118,14 +126,20 @@ td a { color: var(--accent); text-decoration: none; }
 .hist-score { text-align: right; font-variant-numeric: tabular-nums; }
 .hist-score .big { font-size: 20px; font-weight: 600; line-height: 1.3; }
 .hist .chips .chip { font-size: 13px; }
+.p-titles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+.coll { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.coll .tag { font-size: 13px; line-height: 24px; }
+.hist-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .rank.r1 { color: var(--ink); font-weight: 600; }
-.rk { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--grid); color: inherit; text-decoration: none; }
-.rk:last-of-type { border-bottom: 0; }
+.rk-item { padding: 12px 0; border-bottom: 1px solid var(--grid); }
+.rk-item:last-of-type { border-bottom: 0; }
+.rk { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; color: inherit; text-decoration: none; }
 .rk-no { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-2); background: var(--page); }
 .rk-no.n1 { background: #f2a600; color: #0b0b0b; }
 .rk-no.n2 { background: #b8bec6; color: #0b0b0b; }
 .rk-no.n3 { background: #c98a5a; color: #0b0b0b; }
 .rk-name { font-weight: 600; font-size: 16px; }
+.ov-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0 42px; }
 .rk-val { text-align: right; font-variant-numeric: tabular-nums; }
 .rk-val .big { font-size: 20px; font-weight: 600; line-height: 1.3; }
 .modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.55);
@@ -159,6 +173,7 @@ button.danger-fill { background: #d32f2f; color: #fff; }
 .pick button, .tai button { padding: 12px 4px; font-size: 16px; border-radius: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick button.on, .tai button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
 .pick button:disabled, .tai button:disabled { opacity: .35; cursor: not-allowed; }
+.modal-actions button:disabled { opacity: .4; cursor: not-allowed; }
 .tai { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .tai button { font-weight: 600; font-variant-numeric: tabular-nums; }
 .tai button[data-tai="other"] { grid-column: span 2; font-weight: 500; }
@@ -186,9 +201,27 @@ button.block { display: block; width: 100%; padding: 12px; font-size: 16px; bord
 .badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 11px; line-height: 18px;
   background: var(--accent); color: var(--accent-ink); font-weight: 600; vertical-align: 1px; }
 .dealer-row { margin-top: 10px; font-size: 14px; }
+.dealer-btns { display: flex; gap: 6px; margin-top: 8px; }
+.dealer-btns button { flex: 1; }
+.dealer-btns button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.dealer-btns button:disabled { opacity: .35; }
 .dealer-row button, .draw-btn { padding: 4px 12px; font-size: 13px; border-radius: 8px; }
 .step .draw-btn { align-self: center; }
 .hist-list .hand-txt small { display: block; font-size: 12px; color: var(--ink-2); }
+.seat-pick .seat-no { font-size: 12px; font-weight: 700; }
+.seat-preview { margin-top: 10px; font-size: 13px; min-height: 18px; }
+.self-tai { margin-left: 6px; font-size: 12px; }
+.btn-group { display: inline-flex; gap: 6px; margin-left: auto; white-space: nowrap; }
+.dealer-row button { padding: 4px 10px; }
+.draw-btn.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.draw-btn:disabled { opacity: .35; cursor: not-allowed; }
+.mult-row { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; }
+.mult-row button { flex: 1; padding: 8px 0; border-radius: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mult-row button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.link-btn { display: block; width: 100%; margin-top: 10px; border: 0; background: none; color: var(--ink-2);
+  font-size: 13px; text-decoration: underline; padding: 6px 0; }
+.pick.cols5 { grid-template-columns: repeat(5, 1fr); }
+.sub-step { font-size: 13px; color: var(--ink-2); margin: 12px 0 8px; }
 .stepper { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; }
 .stepper button { width: 40px; height: 40px; border-radius: 10px; font-size: 18px; }
 .stepper strong { min-width: 24px; text-align: center; font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -368,7 +401,9 @@ const demo = {
         if (!d.players.includes(e.player)) d.players.push(e.player);
         const c = k => (e[k] == null || e[k] === '' ? null : Number(e[k]));
         d.records.push({ game_id: id, date: b.date, player: e.player, rounds: Number(b.rounds), score: Number(e.score),
-          hu: c('hu'), zimo: c('zimo'), fang: c('fang') });
+          jiang: b.jiang == null || b.jiang === '' ? null : Number(b.jiang),
+          hu: c('hu'), zimo: c('zimo'), fang: c('fang'), maxTai: c('maxTai'), comeback: c('comeback'),
+          maxStreak: c('maxStreak') });
       });
     }
     // 與後端相同：已無任何對局的玩家移出名單
@@ -380,13 +415,18 @@ const demo = {
 
 // ======== 資料計算 ========
 // 胡牌／自摸／放槍次數：只有從「計分」結算的場次有，其他是 null
-const cnt = r => ({ hu: r.hu ?? null, zimo: r.zimo ?? null, fang: r.fang ?? null });
+// maxTai 這場胡過最大的台數：看結果，(台數 + 莊家台) × 豹子倍數
+// comeback 逆轉勝（1 / 0）、maxStreak 這場最高連莊（這兩個沒追蹤莊家時是 null）
+const cnt = r => ({ hu: r.hu ?? null, zimo: r.zimo ?? null, fang: r.fang ?? null, maxTai: r.maxTai ?? null,
+  comeback: r.comeback ?? null, maxStreak: r.maxStreak ?? null });
 const hasCnt = e => e.hu != null;
 const cntText = e => `胡${e.hu} 摸${e.zimo} 槍${e.fang}`;
+const bestText = e => [e.maxTai ? `最大${e.maxTai}台` : '', e.maxStreak ? `最高連${e.maxStreak}` : ''].filter(Boolean).join(' ');
+const fullCnt = e => [hasCnt(e) ? cntText(e) : '', bestText(e)].filter(Boolean).join('・');
 function allGames() {
   const map = new Map();
   for (const r of state.records) {
-    if (!map.has(r.game_id)) map.set(r.game_id, { id: r.game_id, date: r.date, rounds: r.rounds, entries: [] });
+    if (!map.has(r.game_id)) map.set(r.game_id, { id: r.game_id, date: r.date, rounds: r.rounds, jiang: r.jiang ?? null, entries: [] });
     map.get(r.game_id).entries.push({ player: r.player, score: r.score, ...cnt(r) });
   }
   const games = [...map.values()];
@@ -403,10 +443,12 @@ function computeStats(games) {
   const m = new Map();
   for (const g of games) for (const e of g.entries) {
     if (!m.has(e.player)) m.set(e.player, { player: e.player, games: 0, rounds: 0, total: 0, wins: 0, firsts: 0, rankSum: 0,
-      cGames: 0, hu: 0, zimo: 0, fang: 0 });
+      cGames: 0, hu: 0, zimo: 0, fang: 0, maxTai: null, maxStreak: null });
     const s = m.get(e.player);
     s.games++; s.rounds += g.rounds; s.total += e.score; s.rankSum += e.rank;
     if (hasCnt(e)) { s.cGames++; s.hu += e.hu; s.zimo += e.zimo; s.fang += e.fang; }
+    if (e.maxTai != null) s.maxTai = Math.max(s.maxTai ?? 0, e.maxTai);
+    if (e.maxStreak != null) s.maxStreak = Math.max(s.maxStreak ?? 0, e.maxStreak);
     if (e.score > 0) s.wins++;
     if (e.rank === 1) s.firsts++;
   }
@@ -478,6 +520,87 @@ function chartBase() {
   };
 }
 
+// ======== 總覽稱號 ========
+// 在目前篩選的期間裡比較所有人，每個稱號頒給最突出的人（同分一起拿）。good = 紅、bad = 藍
+const TITLE_MIN_GAMES = 3; // 勝率、「平均每將」類：期間內至少要有幾場（平均每將類只算從計分結算的場次）
+const TITLE_INFO = [
+  ['good', '🥇 第一名專業戶', '拿第一名最多次'],
+  ['good', '👑 常勝將軍', '勝率最高（贏錢場數 ÷ 出席場數）'],
+  ['good', '🔥 連勝王', '連續贏錢的場數最長，至少 3 場'],
+  ['good', '🚀 一夜暴富', '單場贏最多'],
+  ['good', '🀄 自摸大王', '平均每將自摸最多'],
+  ['good', '🎯 胡牌機器', '平均每將胡別人最多'],
+  ['good', '🛡️ 銅牆鐵壁', '平均每將放槍最少'],
+  ['good', '🐉 台數之王', '胡過最大的一把'],
+  ['good', '🤖 連莊之王', '連莊連最多'],
+  ['good', '📅 全勤獎', '出席場數最多'],
+  ['good', '📈 手氣正旺', '最近 3 場都贏錢'],
+  ['bad', '🏧 提款機', '總共輸最多'],
+  ['bad', '🕳️ 一夜破產', '單場輸最多'],
+  ['bad', '💣 人體砲台', '平均每將放槍最多'],
+  ['bad', '🥶 手氣冰冷', '最近 3 場都輸錢'],
+];
+// 回傳 Map<player, [{ kind, tag, desc, why }]>，照 TITLE_INFO 的順序
+function periodTitles(games) {
+  const P = new Map();
+  for (const g of [...games].reverse()) {           // 由舊到新
+    const jiang = g.jiang || Math.max(1, Math.ceil(g.rounds / 4));
+    for (const e of g.entries) {
+      if (!P.has(e.player)) P.set(e.player, { player: e.player, games: 0, total: 0, firsts: 0, wins: 0, best: -Infinity, worst: Infinity,
+        run: 0, maxRun: 0, scores: [], cGames: 0, cJiang: 0, hu: 0, zimo: 0, fang: 0, maxTai: null, maxStreak: null });
+      const s = P.get(e.player);
+      s.games++; s.total += e.score; s.scores.push(e.score); if (e.score > 0) s.wins++;
+      if (e.rank === 1 && e.score > 0) s.firsts++;
+      s.best = Math.max(s.best, e.score); s.worst = Math.min(s.worst, e.score);
+      s.run = e.score > 0 ? s.run + 1 : 0; s.maxRun = Math.max(s.maxRun, s.run);
+      if (hasCnt(e)) { s.cGames++; s.cJiang += jiang; s.hu += e.hu; s.zimo += e.zimo; s.fang += e.fang; }
+      if (e.maxTai != null) s.maxTai = Math.max(s.maxTai ?? 0, e.maxTai);
+      if (e.maxStreak != null) s.maxStreak = Math.max(s.maxStreak ?? 0, e.maxStreak);
+    }
+  }
+  const ps = [...P.values()], out = new Map();
+  const per = (s, k) => (s.cGames >= TITLE_MIN_GAMES ? s[k] / s.cJiang : null);
+  // 某項最高（low = 最低）的人，ok 是門檻
+  const top = (val, ok, low = false) => {
+    const has = ps.filter(s => val(s) != null && ok(val(s), s));
+    if (!has.length) return [];
+    const m = (low ? Math.min : Math.max)(...has.map(val));
+    return has.filter(s => val(s) === m);
+  };
+  const give = (name, list, why) => {
+    const [kind, tag, desc] = TITLE_INFO.find(x => x[1] === name);
+    for (const s of list) {
+      if (!out.has(s.player)) out.set(s.player, []);
+      out.get(s.player).push({ kind, tag, desc, why: why(s) });
+    }
+  };
+  const last3 = s => s.scores.slice(-3);
+  give('🥇 第一名專業戶', top(s => s.firsts, v => v > 0), s => `拿了 ${s.firsts} 次第一`);
+  give('👑 常勝將軍', top(s => (s.games >= TITLE_MIN_GAMES ? s.wins / s.games : null), v => v > 0),
+    s => `${s.games} 場贏 ${s.wins} 場，勝率 ${pct(s.wins / s.games)}`);
+  give('🔥 連勝王', top(s => s.maxRun, v => v >= 3), s => `最長連贏 ${s.maxRun} 場`);
+  give('🚀 一夜暴富', top(s => s.best, v => v > 0), s => `單場 ${sfmt(s.best, 0)}`);
+  give('🀄 自摸大王', top(s => per(s, 'zimo'), v => v > 0), s => `平均每將自摸 ${fmt(per(s, 'zimo'), 2)} 次`);
+  give('🎯 胡牌機器', top(s => per(s, 'hu'), v => v > 0), s => `平均每將胡 ${fmt(per(s, 'hu'), 2)} 次`);
+  give('🛡️ 銅牆鐵壁', top(s => per(s, 'fang'), () => true, true), s => `平均每將放 ${fmt(per(s, 'fang'), 2)} 槍`);
+  give('🐉 台數之王', top(s => s.maxTai, v => v > 0), s => `最大的一把是 ${s.maxTai} 台`);
+  give('🤖 連莊之王', top(s => s.maxStreak, v => v > 0), s => `最高連到連 ${s.maxStreak}`);
+  const att = top(s => s.games, () => true);
+  if (att.length < ps.length) give('📅 全勤獎', att, s => `來了 ${s.games} 場`); // 大家一樣多就不頒
+  give('📈 手氣正旺', ps.filter(s => s.scores.length >= 3 && last3(s).every(v => v > 0)),
+    s => `最近 3 場：${last3(s).map(v => sfmt(v, 0)).join('、')}`);
+  give('🏧 提款機', top(s => s.total, v => v < 0, true), s => `總共 ${sfmt(s.total, 0)}`);
+  give('🕳️ 一夜破產', top(s => s.worst, v => v < 0, true), s => `單場 ${sfmt(s.worst, 0)}`);
+  give('💣 人體砲台', top(s => per(s, 'fang'), v => v > 0), s => `平均每將放 ${fmt(per(s, 'fang'), 2)} 槍`);
+  give('🥶 手氣冰冷', ps.filter(s => s.scores.length >= 3 && last3(s).every(v => v < 0)),
+    s => `最近 3 場：${last3(s).map(v => sfmt(v, 0)).join('、')}`);
+  return out;
+}
+const titleHelp = () => dialog({ title: '總覽稱號', okText: '知道了', cancelText: '',
+  message: [['good', '🔴 好稱號'], ['bad', '🔵 壞稱號']].map(([k, h]) =>
+    h + '\n' + TITLE_INFO.filter(x => x[0] === k).map(([, t, d]) => `${t}：${d}`).join('\n')).join('\n\n') +
+    `\n\n稱號跟著上面選的期間變；同分一起拿。\n胡、自摸、放槍、台數、連莊相關的稱號只算從「計分」結算的場次，「平均每將」類要至少 ${TITLE_MIN_GAMES} 場這種紀錄。\n常勝將軍要至少打 ${TITLE_MIN_GAMES} 場。` });
+
 // ======== 頁面：總覽 ========
 const SORTS = {
   total: ['累計分數', s => sfmt(s.total, 0)],
@@ -488,12 +611,16 @@ const SORTS = {
   huPer: ['場均胡', s => perText(s.huPer)],
   zimoPer: ['場均自摸', s => perText(s.zimoPer)],
   fangPer: ['場均放槍', s => perText(s.fangPer)],
+  maxTai: ['最高台數', s => (s.maxTai == null ? '—' : `${s.maxTai} 台`)],
+  maxStreak: ['最高連莊', s => (s.maxStreak == null ? '—' : `連 ${s.maxStreak}`)],
 };
 const ASC_SORTS = ['avgRank', 'fangPer'];          // 越小越好
-const CNT_SORTS = ['huPer', 'zimoPer', 'fangPer']; // 只算有次數紀錄的場次
+const CNT_SORTS = ['huPer', 'zimoPer', 'fangPer'];  // 只算有次數紀錄的場次
+const BEST_SORTS = ['maxTai', 'maxStreak'];                    // 歷史最高：只算有紀錄的場次
 const perText = v => (v == null ? '—' : fmt(v, 2));
 function renderOverview(main) {
-  const stats = computeStats(filteredGames());
+  const games = filteredGames(), stats = computeStats(games);
+  const titles = periodTitles(games);
   if (!stats.length) { main.innerHTML = `<div class="card empty">這段期間沒有對局紀錄</div>`; return; }
   const key = SORTS[state.ovSort] ? state.ovSort : 'total';
   // 沒有次數紀錄的玩家排在最後
@@ -503,7 +630,7 @@ function renderOverview(main) {
     <div class="row" style="margin-bottom:4px"><h2 style="margin:0">排行榜</h2><span class="spacer"></span>
       <select id="sortSel" aria-label="排序依據">${Object.entries(SORTS).map(([k, [l]]) =>
         `<option value="${k}" ${k === key ? 'selected' : ''}>依${l}</option>`).join('')}</select></div>
-    ${stats.map((s, i) => `<a class="rk" href="#player/${encodeURIComponent(s.player)}">
+    ${stats.map((s, i) => `<div class="rk-item"><a class="rk" href="#player/${encodeURIComponent(s.player)}">
       <div class="rk-no n${i + 1}">${i + 1}</div>
       <div class="rk-main">
         <div class="rk-name">${esc(s.player)}</div>
@@ -511,15 +638,26 @@ function renderOverview(main) {
       </div>
       <div class="rk-val">
         <div class="big ${signed ? cls(s[key]) : ''}">${SORTS[key][1](s)}</div>
-        <div class="muted">${CNT_SORTS.includes(key) ? `${s.cGames} 場有紀錄`
+        <div class="muted">${BEST_SORTS.includes(key) ? (s[key] == null ? '還沒有紀錄' : '歷史最高')
+          : CNT_SORTS.includes(key) ? `${s.cGames} 場有紀錄`
           : key === 'perRound'
           ? `累計 <span class="${cls(s.total)}">${sfmt(s.total, 0)}</span>`
           : `每圈 <span class="${cls(s.perRound)}">${sfmt(s.perRound)}</span>`}</div>
       </div>
-    </a>`).join('')}
+    </a>${(titles.get(s.player) || []).length ? `<div class="ov-tags">${titles.get(s.player).map((t, j) =>
+      `<button type="button" class="tag ${t.kind}" data-title="${esc(s.player)}|${j}">${t.tag}</button>`).join('')}</div>` : ''}</div>`).join('')}
     <div class="muted" style="margin-top:8px">勝率 = 該場分數為正的比例。${CNT_SORTS.includes(key)
-      ? '胡／自摸／放槍只統計從「計分」結算的場次。' : ''}點玩家可查看個人頁面。</div>
+      ? '胡／自摸／放槍只統計從「計分」結算的場次。' : ''}${key === 'maxTai'
+      ? '最高台數只統計從「計分」結算的場次，看結果：(台數＋莊家台) × 豹子倍數。' : ''}${key === 'maxStreak'
+      ? '最高連莊只統計從「計分」結算的場次（流局連莊也算）。' : ''}點玩家可查看個人頁面。
+      <button class="tag-help" id="tagHelp">稱號說明</button></div>
   </div>`;
+  $('#tagHelp').onclick = titleHelp;
+  // 點稱號：顯示條件，以及這個人為什麼拿到
+  main.querySelectorAll('[data-title]').forEach(b => b.onclick = () => {
+    const k = b.dataset.title, i = k.lastIndexOf('|'), p = k.slice(0, i), t = titles.get(p)?.[Number(k.slice(i + 1))];
+    if (t) dialog({ title: `${t.tag}・${p}`, okText: '知道了', cancelText: '', message: [t.desc, t.why].filter(Boolean).join('\n\n') });
+  });
   $('#sortSel').onchange = e => { state.ovSort = e.target.value; render(); };
 }
 
@@ -536,14 +674,28 @@ function renderPlayer(main) {
   const p = state.player;
   const mine = games.filter(g => g.entries.some(e => e.player === p));
   const s = computeStats(mine).find(x => x.player === p);
+  // 稱號（跟總覽一樣，跟所有人比）、這段期間每場拿到的標籤
+  const myTitles = s ? periodTitles(games).get(p) || [] : [];
+  const gTags = gameTags(mine), myTag = g => (gTags.get(g.id) || []).filter(t => t.player === p);
+  const coll = new Map();                       // 標籤名稱 → { n, kind, maxTai }
+  for (const g of mine) for (const t of myTag(g)) {
+    const [kind, name] = tagInfo(t.tag), c = coll.get(name) || { n: 0, kind, maxTai: 0 };
+    c.n++; if (name === '🐉 傳說一役') c.maxTai = Math.max(c.maxTai, g.entries.find(e => e.player === p).maxTai || 0);
+    coll.set(name, c);
+  }
+  const collRow = kind => TAG_INFO.filter(x => x[0] === kind && coll.has(x[1])).map(([, name]) => {
+    const c = coll.get(name);
+    return `<button type="button" class="tag ${kind}" data-coll="${name}">${name} ×${c.n}${c.maxTai ? `（最大 ${c.maxTai} 台）` : ''}</button>`;
+  }).join('');
 
   main.innerHTML = `
-    <div class="card row">
+    <div class="card"><div class="row">
       <h2 style="margin:0">玩家</h2>
       <select id="pSel">${names.map(n => `<option ${n === p ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <span class="spacer"></span>
       ${p ? '<button id="pRename">改名</button>' : ''}
-    </div>
+    </div>${myTitles.length ? `<div class="p-titles">${myTitles.map((t, j) =>
+      `<button type="button" class="tag ${t.kind}" data-ptitle="${j}">${t.tag}</button>`).join('')}</div>` : ''}</div>
     ${!s ? `<div class="card empty">${esc(p)} 在這段期間沒有對局紀錄</div>` : `
     <div class="kpis" style="margin-bottom:16px">
       ${kpi('勝率', pct(s.winRate))}${kpi('平均名次', fmt(s.avgRank, 2))}
@@ -552,15 +704,20 @@ function renderPlayer(main) {
       ${kpi('第一名率', pct(s.firstRate))}${kpi('總場數', fmt(s.games, 0))}
       ${s.cGames ? `${kpi('場均胡', perText(s.huPer))}${kpi('場均自摸', perText(s.zimoPer))}
       ${kpi('場均放槍', perText(s.fangPer))}${kpi('有次數的場數', fmt(s.cGames, 0))}` : ''}
+      ${s.maxTai != null ? kpi('最高台數', SORTS.maxTai[1](s)) : ''}${s.maxStreak != null ? kpi('最高連莊', SORTS.maxStreak[1](s)) : ''}
     </div>
     ${s.cGames ? '<div class="muted" style="margin:-8px 0 16px">胡／自摸／放槍只統計從「計分」結算的場次。</div>' : ''}
+    <div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">標籤收藏</h2>
+      <span class="spacer"></span><button class="tag-help" id="tagHelp">標籤說明</button></div>
+      ${coll.size ? `${collRow('good') ? `<div class="coll">${collRow('good')}</div>` : ''}${collRow('bad') ? `<div class="coll">${collRow('bad')}</div>` : ''}`
+        : '<div class="muted">這段期間還沒拿過標籤</div>'}</div>
+    <div class="card"><h2>歷史對局</h2><div id="pHist"></div></div>
     <div class="card">
       <div class="row" style="margin-bottom:12px"><h2 style="margin:0">月度趨勢</h2><span class="spacer"></span>
         <div class="seg"><button data-trend="monthly" class="${state.trend === 'monthly' ? 'on' : ''}">每月分數</button><button data-trend="cumulative" class="${state.trend === 'cumulative' ? 'on' : ''}">累計走勢</button></div>
       </div>
       <div class="chart-box" style="height:260px"><canvas id="trendChart" aria-label="月度趨勢圖"></canvas></div>
-    </div>
-    <div class="card"><h2>歷史對局</h2><div id="pHist"></div></div>`}`;
+    </div>`}`;
 
   $('#pSel').onchange = e => { location.hash = 'player/' + encodeURIComponent(e.target.value); };
   if (p) $('#pRename').onclick = () => renamePlayer(p, names);
@@ -608,14 +765,32 @@ function renderPlayer(main) {
   $('#pHist').innerHTML = rows.map(g => { const e = g.entries.find(x => x.player === p); return `<div class="hist">
       <div class="hist-top">
         <div><div class="hist-date">${g.date}</div>
-          <div class="muted">${g.rounds} 圈・<span class="rank r${e.rank}">第 ${e.rank} 名</span>${hasCnt(e) ? `・${cntText(e)}` : ''}</div></div>
+          <div class="muted">${g.rounds} 圈・<span class="rank r${e.rank}">第 ${e.rank} 名</span>${fullCnt(e) ? `・${fullCnt(e)}` : ''}</div></div>
         <div class="hist-score"><div class="big ${cls(e.score)}">${sfmt(e.score, 0)}</div>
           <div class="muted">每圈 <span class="${cls(e.score)}">${sfmt(e.score / g.rounds)}</span></div></div>
       </div>
+      ${myTag(g).length ? `<div class="hist-tags">${myTag(g).map((t, j) =>
+        `<button type="button" class="tag ${tagKind(t.tag)}" data-htag="${esc(g.id)}|${j}">${t.tag}</button>`).join('')}</div>` : ''}
       <div class="chips">${g.entries.filter(x => x.player !== p).map(x =>
         `<span class="chip">${esc(x.player)} <span class="${cls(x.score)}">${sfmt(x.score, 0)}</span></span>`).join('')}</div>
     </div>`; }).join('') + pager(state.pPage, pages, 'p');
   bindPager('p');
+
+  // 點稱號／標籤：顯示條件和原因
+  const info = (title, ...lines) => dialog({ title, okText: '知道了', cancelText: '', message: lines.filter(Boolean).join('\n\n') });
+  main.querySelectorAll('[data-ptitle]').forEach(b => b.onclick = () => {
+    const t = myTitles[Number(b.dataset.ptitle)]; info(`${t.tag}・${p}`, t.desc, t.why);
+  });
+  main.querySelectorAll('[data-coll]').forEach(b => b.onclick = () => {
+    const name = b.dataset.coll, c = coll.get(name);
+    info(`${name}・${p}`, tagDesc(name), `這段期間拿了 ${c.n} 次${c.maxTai ? `，最大的一把是 ${c.maxTai} 台` : ''}`);
+  });
+  main.querySelectorAll('[data-htag]').forEach(b => b.onclick = () => {
+    const k = b.dataset.htag, i = k.lastIndexOf('|'), g = mine.find(x => String(x.id) === k.slice(0, i));
+    const t = g && myTag(g)[Number(k.slice(i + 1))];
+    if (t) info(`${t.tag}・${p}`, tagDesc(t.tag), t.why);
+  });
+  $('#tagHelp').onclick = tagHelp;
 }
 const kpi = (k, v, c = '') => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`;
 const pager = (cur, pages, id) => pages <= 1 ? '' :
@@ -626,6 +801,61 @@ function bindPager(id) {
   document.querySelectorAll(`[data-pg="${id}"]`).forEach(b => b.onclick = () => { state[id + 'Page'] = Number(b.dataset.to); render(); });
 }
 
+// ======== 對局標籤 ========
+// 次數類的門檻都是「每將」。將數用計分時記下的（按「中發白」就知道哪將只有 3 圈）；
+// 沒有的話用圈數 ÷ 4 無條件進位（6 圈 = 2 將、9 圈 = 3 將）。想調整門檻改這裡
+const TAG_MIN = { zimo: 3, hu: 5, fang: 5, wallFang: 2, noZimo: 1, streak: 4, bigTai: 8 };
+const TAG_INFO = [
+  ['good', '👑 牌桌霸主', '這場贏最多'],
+  ['bad', '💸 散財童子', '這場輸最多'],
+  ['good', '🀄 自摸王', `這場自摸最多，而且平均每將至少 ${TAG_MIN.zimo} 次`],
+  ['good', '🎯 專宰牌友', `這場胡別人最多，而且平均每將至少 ${TAG_MIN.hu} 次`],
+  ['bad', '💣 慈善家', `這場放槍最多，而且平均每將至少 ${TAG_MIN.fang} 槍`],
+  ['good', '🛡️ 鐵壁', `平均每將放槍不到 ${TAG_MIN.wallFang} 槍`],
+  ['bad', '🧊 自摸絕緣體', `平均每將自摸不到 ${TAG_MIN.noZimo} 次`],
+  ['good', '🤖 連莊機器', `這場曾經連莊到連 ${TAG_MIN.streak} 以上`],
+  ['good', '🔄 逆轉勝', '最後一圈之前每一圈結束都是輸錢，最後贏錢收場'],
+  ['good', '🐉 傳說一役', `這場胡過最大的一把，至少 ${TAG_MIN.bigTai} 台`],
+];
+// 第一欄：good = 好標籤（紅）、bad = 壞標籤（藍），跟分數的紅贏藍輸一致
+const tagInfo = tag => TAG_INFO.find(([, t]) => tag.startsWith(t)) || [];
+const tagDesc = tag => tagInfo(tag)[2] || '';
+const tagKind = tag => tagInfo(tag)[0] || 'good';
+// 回傳 Map<game_id, [{ player, tag, why }]>；why = 這個人為什麼拿到（點標籤時顯示）
+function gameTags(games) {
+  const out = new Map();
+  for (const g of games) {
+    const es = g.entries, tags = [];
+    const jiang = g.jiang || Math.max(1, Math.ceil(g.rounds / 4)); // 將數
+    const add = (list, tag, why = () => '') => list.forEach(e => tags.push({ player: e.player, tag, why: why(e) }));
+    const best = (key, min) => {               // 某項最多（同分都給），且達到門檻
+      const has = es.filter(e => e[key] != null);
+      const m = Math.max(-Infinity, ...has.map(e => e[key]));
+      return m >= min ? has.filter(e => e[key] === m) : [];
+    };
+    const hi = Math.max(...es.map(e => e.score)), lo = Math.min(...es.map(e => e.score));
+    if (hi > 0) add(es.filter(e => e.score === hi), '👑 牌桌霸主');
+    if (lo < 0) add(es.filter(e => e.score === lo), '💸 散財童子');
+    add(best('zimo', TAG_MIN.zimo * jiang), '🀄 自摸王', e => `這場自摸 ${e.zimo} 次`);
+    add(best('hu', TAG_MIN.hu * jiang), '🎯 專宰牌友', e => `這場胡別人 ${e.hu} 次`);
+    add(best('fang', TAG_MIN.fang * jiang), '💣 慈善家', e => `這場放了 ${e.fang} 槍`);
+    add(es.filter(e => e.fang != null && e.fang < TAG_MIN.wallFang * jiang), '🛡️ 鐵壁',
+      e => `這場放了 ${e.fang} 槍`);
+    add(es.filter(e => e.zimo != null && e.zimo < TAG_MIN.noZimo * jiang), '🧊 自摸絕緣體',
+      e => `這場自摸 ${e.zimo} 次`);
+    add(es.filter(e => e.maxStreak != null && e.maxStreak >= TAG_MIN.streak), '🤖 連莊機器', e => `這場最高連到連 ${e.maxStreak}`);
+    add(es.filter(e => e.comeback === 1), '🔄 逆轉勝', e => `最後 ${sfmt(e.score, 0)} 收場`);
+    const big = best('maxTai', TAG_MIN.bigTai);
+    if (big.length) add(big, `🐉 傳說一役・${big[0].maxTai}台`, e => `這場最大的一把是 ${e.maxTai} 台`);
+    out.set(g.id, tags);
+  }
+  return out;
+}
+const tagHelp = () => dialog({ title: '對局標籤', okText: '知道了', cancelText: '',
+  message: [['good', '🔴 好標籤'], ['bad', '🔵 壞標籤']].map(([k, h]) =>
+    h + '\n' + TAG_INFO.filter(x => x[0] === k).map(([, t, d]) => `${t}：${d}`).join('\n')).join('\n\n') +
+    '\n\n牌桌霸主、散財童子以外的標籤，只有從「計分」結算的場次才有。' });
+
 // ======== 頁面：對局紀錄 ========
 function renderGames(main) {
   const games = filteredGames();
@@ -633,14 +863,29 @@ function renderGames(main) {
   const pages = Math.ceil(games.length / PAGE_SIZE);
   state.gPage = Math.min(state.gPage, pages);
   const rows = games.slice((state.gPage - 1) * PAGE_SIZE, state.gPage * PAGE_SIZE);
-  main.innerHTML = `<div class="card"><h2>對局紀錄</h2>
+  const tags = gameTags(rows);
+  main.innerHTML = `<div class="card"><div class="row" style="margin-bottom:4px"><h2 style="margin:0">對局紀錄</h2>
+    <span class="spacer"></span><button class="tag-help" id="tagHelp">標籤說明</button></div>
     ${rows.map(g => `<div class="game">
       <div class="row"><strong>${g.date}</strong><span class="muted">${g.rounds} 圈</span><span class="spacer"></span>
         <button data-edit="${esc(g.id)}">修改</button><button class="danger" data-del="${esc(g.id)}">刪除</button></div>
-      <div class="chips">${g.entries.map(e => `<span class="chip">${esc(e.player)} <span class="${cls(e.score)}">${sfmt(e.score, 0)}</span>${hasCnt(e) ? `<small class="cnt">${cntText(e)}</small>` : ''}</span>`).join('')}</div>
+      <div class="chips">${g.entries.map(e => `<span class="chip">${esc(e.player)} <span class="${cls(e.score)}">${sfmt(e.score, 0)}</span>${fullCnt(e) ? `<small class="cnt">${fullCnt(e)}</small>` : ''}</span>`).join('')}</div>
+      ${(tags.get(g.id) || []).length ? `<div class="tags">${g.entries.map(e => {
+        const ts = tags.get(g.id).filter(t => t.player === e.player);
+        return ts.length ? `<div class="tag-row"><span class="tag-who">${esc(e.player)}</span>${ts.map(t =>
+          `<button type="button" class="tag ${tagKind(t.tag)}" data-tag="${esc(g.id)}|${tags.get(g.id).indexOf(t)}">${t.tag}</button>`).join('')}</div>` : '';
+      }).join('')}</div>` : ''}
     </div>`).join('')}
     ${pager(state.gPage, pages, 'g')}</div>`;
   bindPager('g');
+  $('#tagHelp').onclick = tagHelp;
+  // 點標籤：顯示這個標籤的條件，以及這個人為什麼拿到
+  main.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => {
+    const [id, i] = b.dataset.tag.split('|'), t = tags.get(id)?.[Number(i)];
+    if (!t) return;
+    dialog({ title: `${t.tag}・${t.player}`, okText: '知道了', cancelText: '',
+      message: [tagDesc(t.tag), t.why].filter(Boolean).join('\n\n') });
+  });
   main.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
     state.editing = games.find(g => g.id === b.dataset.edit); location.hash = 'add';
   });
@@ -675,7 +920,7 @@ function deleteGameOptimistic(g) {
     try { await req; } catch (_) { return; } // 刪除本來就失敗了，已經放回
     restore(); render();
     try {
-      await api.post({ action: 'updateGame', game_id: g.id, date: g.date, rounds: g.rounds,
+      await api.post({ action: 'updateGame', game_id: g.id, date: g.date, rounds: g.rounds, jiang: g.jiang ?? '',
         entries: g.entries.map(e => ({ player: e.player, score: e.score, ...cnt(e) })) });
     } catch (err) {
       notify('復原失敗', err.message);
@@ -863,7 +1108,7 @@ function renderAdd(main) {
       const saved = es.map(e => ({ player: e.player, score: Number(e.raw), ...(src.has(e.player) ? cnt(src.get(e.player)) : {}) }));
       await api.post({
         action: ed ? 'updateGame' : 'addGame', game_id: ed ? ed.id : undefined,
-        date, rounds, entries: saved,
+        date, rounds, entries: saved, jiang: (ed ? ed.jiang : pf ? pf.jiang : null) ?? '',
       });
       state.editing = null;
       if (pf) { state.prefill = null; liveClear(); } // 存成戰績後清除計分
@@ -927,14 +1172,16 @@ function showTransfers(entries, date, title = '轉帳方式') {
 // 其他人的手機在計分頁每 10 秒抓一次最新狀態。以 updatedAt 較新的為準。
 const LIVE_KEY = 'mj-live';
 const SEATS = ['東', '南', '西', '北'];
-const emptyLive = () => ({ players: [], base: 0, perTai: 0, hands: [], dealer0: null, updatedAt: 0 });
+const emptyLive = () => ({ players: [], base: 0, perTai: 0, hands: [], dealer0: null, selfTai: false, updatedAt: 0 });
 const live = {
   data: emptyLive(),
   dirty: false,      // 有尚未同步到 Sheet 的變更
   syncing: false,
   status: 'idle',    // idle | saving | saved | error
   lastSyncAt: 0,
-  ui: { winner: null, loser: undefined, editId: null }, // loser: undefined 未選、null 自摸
+  ui: { winner: null, loser: undefined, editId: null, mult: 1, mdealer: null, mextra: null },
+  // loser: undefined 未選、null 自摸；mult > 1 = 豹子倍數；mdealer/mextra = 自己算模式下，被自摸的莊家與多付台數
+  // （mdealer null = 用預設（目前莊家）、'' = 選了「沒有」；mextra null = 用預設）
   loadLocal() {
     try { const s = JSON.parse(store.get(LIVE_KEY)); if (s && s.data) { this.data = s.data; this.dirty = !!s.dirty; } } catch (_) {}
   },
@@ -995,34 +1242,78 @@ const live = {
 // 莊家台 = 1 + 2 × 連莊數；莊家胡 → 每個付錢的人多付，莊家付錢 → 莊家多付。
 // 莊家胡或流局 → 連莊；否則換下一位當莊。修改或刪除前面的某一把，後面會自動重算。
 // hands 裡的每一把：{ winner, loser(null=自摸), tai } 或 { draw:true } 或 { adjust:true, dealer, streak }
+//   或 { reseat:true, order:[座位順序], dealer }（打完一將換位置：從東風圈重新開始）
+//   或 { mode:'manual' }（之後不自動加莊家台）／{ mode:'auto', dealer, streak }（之後開始自動加）
+// track：系統有沒有在追蹤莊家（輪莊、連莊、圈數）；on：有沒有自動把莊家台加進金額
+// 開局選「自己算」時 selfTai = true：照樣追蹤莊家，只是不加莊家台。舊牌局 dealer0 = null：不追蹤。
 function liveReplay(d) {
-  const n = d.players.length, on = d.dealer0 != null; // 舊牌局沒有 dealer0：不算莊家台
+  const n = d.players.length;
+  let track = d.dealer0 != null, on = track && !d.selfTai;
   const t = Object.fromEntries(d.players.map(p => [p, 0]));
-  const counts = Object.fromEntries(d.players.map(p => [p, { hu: 0, zimo: 0, fang: 0 }]));
-  let di = on ? d.dealer0 : -1, streak = 0, passes = 0;
+  const counts = Object.fromEntries(d.players.map(p => [p, { hu: 0, zimo: 0, fang: 0, maxTai: 0, maxStreak: 0 }]));
+  let order = [...d.players];                 // 目前的座位順序（輪莊方向）
+  let di = track ? d.dealer0 : -1, streak = 0, passes = 0, windBase = 0, anyTrack = track;
+  let jiangDone = 0, jiangLen = 4;            // 打完幾將、這將打幾圈（按「中發白」= 3）
+  const jiangEnd = () => { if (passes - windBase >= jiangLen * n) { jiangDone++; windBase = passes; jiangLen = 4; } };
+  const snaps = [];                           // 每一圈結束時的分數（逆轉勝用）
   const rows = d.hands.map(h => {
-    const r = { h, dealer: on ? d.players[di] : null, streak, extra: 0, pay: {}, gain: 0 };
-    if (h.adjust) {
-      di = Math.max(0, d.players.indexOf(h.dealer)); streak = h.streak || 0;
+    const r = { h, on, track, dealer: track ? order[di] : null, streak, extra: 0, pay: {}, gain: 0 }; // 這把當時的狀態
+    if (h.mode === 'manual') { on = false; return r; }
+    if (h.mode === 'auto') {
+      on = track = anyTrack = true; di = Math.max(0, order.indexOf(h.dealer)); streak = h.streak || 0;
       return r;
     }
-    if (h.draw) { if (on) streak++; return r; }
+    if (h.jiang3 != null) { jiangLen = h.jiang3 ? 3 : 4; if (track) jiangEnd(); return r; }
+    if (h.reseat) {
+      const o = (h.order || []).filter(p => d.players.includes(p));
+      if (o.length === n && new Set(o).size === n) order = o;
+      di = Math.max(0, order.indexOf(h.dealer)); streak = 0;
+      if (passes > windBase) jiangDone++; // 這將還沒打完就換位置：當作新的一將
+      windBase = passes; jiangLen = 4;
+      return r;
+    }
+    if (h.adjust) {
+      track = anyTrack = true; di = Math.max(0, order.indexOf(h.dealer)); streak = h.streak || 0;
+      return r;
+    }
+    const keep = () => { // 連莊：記到莊家身上
+      streak++; const c = counts[order[di]];
+      if (c) c.maxStreak = Math.max(c.maxStreak, streak);
+    };
+    if (h.draw) { if (track) keep(); return r; }
     const dt = 1 + 2 * streak;
     // 胡、摸、槍互不重疊：胡 = 胡別人放的槍（不含自摸）
     if (counts[h.winner]) counts[h.winner][h.loser ? 'hu' : 'zimo']++;
     if (h.loser && counts[h.loser]) counts[h.loser].fang++;
     const payers = h.loser ? [h.loser] : d.players.filter(p => p !== h.winner);
     payers.forEach(p => {
-      const ex = on && (h.winner === r.dealer || p === r.dealer) ? dt : 0;
+      const ex = on ? (h.winner === r.dealer || p === r.dealer ? dt : 0)
+        : !h.loser && h.mdealer && p === h.mdealer ? h.mextra || 0 : 0; // 自己算：被摸的莊家多付
       if (ex) r.extra = ex;
-      const a = d.base + (h.tai + ex) * d.perTai;
+      const a = (d.base + (h.tai + ex) * d.perTai) * (h.mult || 1); // 豹子：整筆乘上倍數
       r.pay[p] = a; r.gain += a; t[p] -= a; t[h.winner] += a;
+      // 最高台數看結果：(台數 + 莊家台) × 豹子倍數，取這把付最多的那家
+      if (counts[h.winner]) counts[h.winner].maxTai = Math.max(counts[h.winner].maxTai, (h.tai + ex) * (h.mult || 1));
     });
-    if (on) { if (h.winner === r.dealer) streak++; else { di = (di + 1) % n; streak = 0; passes++; } }
+    // 自己算模式自摸時選的莊家跟系統記的不同：以選的為準
+    if (!on && !h.loser && h.mdealer && h.mdealer !== r.dealer) {
+      r.dealer = h.mdealer; r.streak = streak = 0;
+      if (track) di = Math.max(0, order.indexOf(h.mdealer));
+    }
+    if (track) { if (h.winner === r.dealer) keep(); else { di = (di + 1) % n; streak = 0; passes++; if (passes % n === 0) snaps.push({ ...t }); jiangEnd(); } }
     return r;
   });
-  return { totals: t, counts, rows, on, dealerIdx: di, dealer: on ? d.players[di] : null, streak,
-    wind: on ? SEATS[Math.floor(passes / n) % 4] : '', rounds: Math.max(1, Math.ceil(passes / n)) };
+  // 逆轉勝：最後一圈之前（至少 2 圈）每圈結束都是負的，最後是正的
+  const rounds = Math.max(1, Math.ceil(passes / n)), before = snaps.slice(0, rounds - 1);
+  for (const p of d.players) {
+    counts[p].comeback = !anyTrack ? null : before.length >= 2 && before.every(x => x[p] < 0) && t[p] > 0 ? 1 : 0;
+    if (!anyTrack) counts[p].maxStreak = null;
+  }
+  return { totals: t, counts, rows, on, track, order, dealer: track ? order[di] : null, streak,
+    rounds, jiangs: Math.max(1, jiangDone + (passes > windBase ? 1 : 0)), jiangNo: jiangDone + 1,
+    short: jiangLen === 3, roundIdx: Math.floor((passes - windBase) / n),
+    wind: !track ? '' : jiangLen === 3 ? `${'中發白'[Math.floor((passes - windBase) / n)] || '白'}圈`
+      : `${SEATS[Math.floor((passes - windBase) / n) % 4]}風圈` };
 }
 const liveTotals = d => liveReplay(d).totals;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -1030,19 +1321,23 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 function handDesc(r) {
   const h = r.h, lian = s => (s ? ` 連${s}` : '');
   if (h.adjust) return { main: `調整莊家：${h.dealer}${lian(h.streak)}`, sub: '' };
+  if (h.reseat) return { main: `換位置・莊 ${h.dealer}`, sub: (h.order || []).join(' → ') };
+  if (h.mode === 'manual') return { main: '改成自己算莊家台', sub: '' };
+  if (h.mode === 'auto') return { main: `開始自動算莊家：${h.dealer}${lian(h.streak)}`, sub: '' };
+  if (h.jiang3 != null) return { main: h.jiang3 ? '這將打中發白（3 圈）' : '這將改回打東南西北', sub: '' };
   if (h.draw) return { main: '流局', sub: r.dealer ? `${r.dealer} 連莊（連${r.streak + 1}）` : '' };
-  return { main: `${h.winner} ${h.loser ? `胡 ${h.loser}` : '自摸'}・${h.tai} 台`,
+  return { main: `${h.winner} ${h.loser ? `胡 ${h.loser}` : '自摸'}・${h.tai} 台${h.mult > 1 ? `・豹子×${h.mult}` : ''}`,
     sub: r.extra ? `莊 ${r.dealer}${lian(r.streak)}・莊家 +${r.extra} 台` : '' };
 }
 // 記錄後提示用的一句話
 function handSummary(id) {
   const r = liveReplay(live.data).rows.find(x => x.h.id === id); if (!r) return '';
-  const h = r.h, ex = r.extra ? `（含莊家 ${r.extra} 台）` : '';
+  const h = r.h, ex = (h.mult > 1 ? `・豹子×${h.mult}` : '') + (r.extra ? `（含莊家 ${r.extra} 台）` : '');
   if (h.draw) return `流局${r.dealer ? `，${r.dealer} 連莊（連${r.streak + 1}）` : ''}`;
-  if (h.adjust) return handDesc(r).main;
+  if (h.adjust || h.mode || h.jiang3 != null) return handDesc(r).main;
   if (h.loser) return `${h.loser} → ${h.winner} ${fmt(r.gain, 0)}${ex}`;
   const pays = Object.entries(r.pay), same = pays.every(([, a]) => a === pays[0][1]);
-  return `${h.winner} 自摸 +${fmt(r.gain, 0)}（${same ? `各家付 ${fmt(pays[0][1], 0)}` : pays.map(([p, a]) => `${p} ${fmt(a, 0)}`).join('、')}）`;
+  return `${h.winner} 自摸${h.mult > 1 ? `・豹子×${h.mult}` : ''} +${fmt(r.gain, 0)}（${same ? `各家付 ${fmt(pays[0][1], 0)}` : pays.map(([p, a]) => `${p} ${fmt(a, 0)}`).join('、')}）`;
 }
 // 遠端有新資料時重畫（對話框開著時不打斷）
 // 明細彈窗是例外：只有它開著時照樣更新，並重畫彈窗內容
@@ -1057,24 +1352,42 @@ function liveRefresh() {
   if (loser && !ps.includes(loser)) live.ui.loser = undefined;
   render();
 }
-function liveClear() { live.ui = { winner: null, loser: undefined }; live.commit(d => Object.assign(d, emptyLive(), { updatedAt: d.updatedAt })); }
+function liveClear() { live.ui = { winner: null, loser: undefined, mult: 1, mdealer: null, mextra: null }; live.commit(d => Object.assign(d, emptyLive(), { updatedAt: d.updatedAt })); }
 setInterval(() => { if (route().tab === 'live' && !document.hidden) live.pull(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && route().tab === 'live') live.pull(); });
+
+// 自己算莊家台時的自摸：被摸的人裡誰是莊家、多付幾台。有追蹤莊家時預設選目前的莊家與莊家台。
+function manualDealer() {
+  const d = live.data, ui = live.ui, rp = liveReplay(d);
+  const idx = ui.editId ? d.hands.findIndex(h => h.id === ui.editId) : -1;
+  const ctx = idx >= 0 ? rp.rows[idx] : rp;
+  if (ctx.on || !ui.winner || ui.loser !== null) return { show: false, md: null, mx: 0 };
+  const known = ctx.track ? ctx.dealer : null;
+  const md = ui.mdealer === null ? (known !== ui.winner ? known : null)
+    : ui.mdealer && ui.mdealer !== ui.winner ? ui.mdealer : null;
+  const mx = ui.mextra ?? (md && md === known ? 1 + 2 * ctx.streak : 1);
+  return { show: true, md, mx };
+}
 
 // ======== 頁面：計分 ========
 function renderLive(main) {
   const d = live.data;
   if (!d.players.length) return renderLiveSetup(main);
   const rp = liveReplay(d), tot = rp.totals, ui = live.ui, n = d.players.length;
-  const others = ui.winner ? d.players.filter(p => p !== ui.winner) : d.players.slice(0, n - 1);
+  const seats = rp.order; // 依目前座位順序排列
+  const others = ui.winner ? seats.filter(p => p !== ui.winner) : seats.slice(0, n - 1);
   const pickedLoser = ui.loser !== undefined;
+  const mult = ui.mult > 1 ? ui.mult : 1;
   // 編輯中的那一把（從明細點「編輯」進來）
   const editIdx = ui.editId ? d.hands.findIndex(h => h.id === ui.editId) : -1;
   if (ui.editId && editIdx < 0) ui.editId = null;
   const eh = editIdx >= 0 ? d.hands[editIdx] : null;
   // 莊家：修改某一把時，用那一把當時的莊家
-  const ctx = eh ? rp.rows[editIdx] : rp, D = ctx.dealer, dt = 1 + 2 * (ctx.streak || 0);
-  const dealerNote = !rp.on || !ui.winner || !pickedLoser ? ''
+  const ctx = eh ? rp.rows[editIdx] : rp, D = ctx.on ? ctx.dealer : null, dt = 1 + 2 * (ctx.streak || 0);
+  // 自己算模式下的自摸：可選被摸的莊家與多付幾台
+  const { show: manualZimo, md, mx } = manualDealer();
+  const dealerNote = md ? `；莊家 ${esc(md)} 多付 ${mx} 台`
+    : !D || !ui.winner || !pickedLoser ? ''
     : ui.winner === D ? `；${esc(D)} 是莊家，${ui.loser ? '' : '每家'}多付 ${dt} 台`
     : ui.loser === D ? `；${esc(D)} 是莊家，多付 ${dt} 台`
     : ui.loser === null ? `；莊家 ${esc(D)} 多付 ${dt} 台` : '';
@@ -1083,27 +1396,39 @@ function renderLive(main) {
       <div class="row" style="margin-bottom:10px"><h2 style="margin:0">計分中</h2>
         <span class="muted">底 ${fmt(d.base, 0)}・每台 ${fmt(d.perTai, 0)}・${d.hands.length} 把</span>
         <span class="spacer"></span><span id="liveSync" class="sync"></span></div>
-      <div class="live-scores">${d.players.map((p, i) => `<div class="ls ${rp.on && i === rp.dealerIdx ? 'dealer' : ''}">
-        <div class="ls-name">${esc(p)}${rp.on && i === rp.dealerIdx ? `<span class="badge">莊${rp.streak ? ` 連${rp.streak}` : ''}</span>` : ''}</div>
+      <div class="live-scores">${seats.map(p => `<div class="ls ${rp.track && p === rp.dealer ? 'dealer' : ''}">
+        <div class="ls-name">${esc(p)}${rp.track && p === rp.dealer ? `<span class="badge">莊${rp.streak ? ` 連${rp.streak}` : ''}</span>` : ''}</div>
         <div class="ls-tot ${cls(tot[p])}">${sfmt(tot[p], 0)}</div>
         <div class="ls-cnt">${cntText(rp.counts[p])}</div></div>`).join('')}</div>
-      ${rp.on ? `<div class="row dealer-row"><span>${rp.wind}風圈・莊家 <strong>${esc(rp.dealer)}</strong>${rp.streak ? ` 連${rp.streak}` : ''}</span>
-        <span class="spacer"></span><button id="lvDealer">調整莊家</button></div>` : ''}
+      ${rp.track ? `<div class="dealer-row"><div>${rp.jiangNo > 1 ? `第 ${rp.jiangNo} 將・` : ''}${rp.wind}・莊 <strong>${esc(rp.dealer)}</strong>${rp.streak ? ` 連${rp.streak}` : ''}${rp.on ? '<small class="muted self-tai">自動加莊家台</small>' : ''}</div>
+        <div class="dealer-btns"><button id="lvReseat">換位置</button><button id="lvDealer">莊家設定</button><button id="lvShort" class="${rp.short ? 'on' : ''}" ${!rp.short && rp.roundIdx >= 3 ? 'disabled' : ''}>${rp.short ? '✓ ' : ''}中發白</button></div></div>`
+      : `<div class="row dealer-row"><span class="muted">莊家台自己算進台數</span>
+        <span class="spacer"></span><button id="lvDealer">設定莊家</button></div>`}
     </div>
     <div class="card ${eh ? 'editing' : ''}" id="lvInput">
       ${eh ? `<div class="edit-banner"><div><strong>修改第 ${editIdx + 1} 把</strong>
         <div class="muted">原本：${esc(handDesc(rp.rows[editIdx]).main)}</div></div>
         <button id="lvEditCancel">取消</button></div>` : ''}
-      <div class="step">① 誰胡？${rp.on ? `<span class="spacer"></span><button id="lvDraw" class="draw-btn">${eh ? '改成流局' : '流局'}</button>` : ''}</div>
-      <div class="pick">${d.players.map(p => `<button data-win="${esc(p)}" class="${ui.winner === p ? 'on' : ''}">${esc(p)}</button>`).join('')}</div>
+      <div class="step">① 誰胡？${ctx.track ? `<span class="spacer"></span><button id="lvDraw" class="draw-btn">${eh ? '改成流局' : '流局'}</button>` : ''}</div>
+      <div class="pick">${seats.map(p => `<button data-win="${esc(p)}" class="${ui.winner === p ? 'on' : ''}">${esc(p)}</button>`).join('')}</div>
       <div class="step">② 誰放槍？</div>
       <div class="pick">${others.map(p => `<button data-lose="${esc(p)}" class="${ui.loser === p ? 'on' : ''}" ${ui.winner ? '' : 'disabled'}>${esc(p)}</button>`).join('')}
         <button data-zimo class="${ui.loser === null ? 'on' : ''}" ${ui.winner ? '' : 'disabled'}>自摸</button></div>
-      <div class="step">③ 幾台？<span class="muted">${eh ? '按下就儲存修改' : '按下就記錄'}</span></div>
+      ${manualZimo ? `<div class="sub-step">被摸的人裡誰是莊家？</div><div class="pick">${others.map(p =>
+        `<button data-md="${esc(p)}" class="${md === p ? 'on' : ''}">${esc(p)}</button>`).join('')}
+        <button data-md="" class="${md ? '' : 'on'}">沒有</button></div>
+      ${md ? `<div class="sub-step">莊家多付幾台？</div><div class="pick cols5">${[1, 3, 5, 7].map(x =>
+        `<button data-mx="${x}" class="${mx === x ? 'on' : ''}">+${x}</button>`).join('')}
+        <button data-mx="other" class="${[1, 3, 5, 7].includes(mx) ? '' : 'on'}">${[1, 3, 5, 7].includes(mx) ? '其他' : `+${mx}`}</button></div>` : ''}` : ''}
+      <div class="step">③ 幾台？<span class="muted">${eh ? '按下就儲存修改' : '按下就記錄'}</span><span class="spacer"></span>
+        <button id="lvBao" class="draw-btn ${mult > 1 ? 'on' : ''}" ${pickedLoser ? '' : 'disabled'}>${mult > 1 ? `豹子 ×${mult}` : '豹子'}</button></div>
+      ${mult > 1 ? `<div class="mult-row"><span class="muted">倍數</span>${[2, 3, 4, 5].map(m =>
+        `<button data-mult="${m}" class="${mult === m ? 'on' : ''}">×${m}</button>`).join('')}
+        <button data-mult="other" class="${mult > 5 ? 'on' : ''}">${mult > 5 ? `×${mult}` : '其他'}</button></div>` : ''}
       <div class="tai">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(t => `<button data-tai="${t}" class="${eh && eh.tai === t ? 'was' : ''}" ${pickedLoser ? '' : 'disabled'}>${t}</button>`).join('')}
         <button data-tai="other" class="${eh && eh.tai > 9 ? 'was' : ''}" ${pickedLoser ? '' : 'disabled'}>${eh && eh.tai > 9 ? `其他（原 ${eh.tai}）` : '其他'}</button></div>
       <div class="muted" style="margin-top:10px;min-height:20px">${!ui.winner ? '先選胡牌的人' : !pickedLoser ? '再選放槍的人，或自摸'
-        : `${ui.loser ? `${esc(ui.loser)} 付給 ${esc(ui.winner)}` : `其他 ${n - 1} 家各付給 ${esc(ui.winner)}`}：${fmt(d.base, 0)} + 台數 × ${fmt(d.perTai, 0)}${dealerNote}`}</div>
+        : `${ui.loser ? `${esc(ui.loser)} 付給 ${esc(ui.winner)}` : `其他 ${n - 1} 家各付給 ${esc(ui.winner)}`}：${mult > 1 ? '(' : ''}${fmt(d.base, 0)} + 台數 × ${fmt(d.perTai, 0)}${mult > 1 ? `) × ${mult}` : ''}${dealerNote}`}</div>
     </div>
     <div class="card">
       <div class="row">
@@ -1123,6 +1448,16 @@ function renderLive(main) {
   main.querySelectorAll('[data-lose]').forEach(b => b.onclick = () => {
     live.ui.loser = live.ui.loser === b.dataset.lose ? undefined : b.dataset.lose; render();
   });
+  main.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { live.ui.mdealer = b.dataset.md; live.ui.mextra = null; render(); });
+  main.querySelectorAll('[data-mx]').forEach(b => b.onclick = async () => {
+    let x = b.dataset.mx;
+    if (x === 'other') {
+      x = await dialog({ title: '莊家多付幾台？', input: '', type: 'number', placeholder: '輸入台數',
+        validate: v => /^\d+$/.test(v.trim()) && Number(v) >= 1 ? '' : '請輸入 1 以上的整數' });
+      if (x == null) return;
+    }
+    live.ui.mextra = Number(x); render();
+  });
   main.querySelector('[data-zimo]').onclick = () => { live.ui.loser = live.ui.loser === null ? undefined : null; render(); };
   main.querySelectorAll('[data-tai]').forEach(b => b.onclick = async () => {
     let tai = b.dataset.tai;
@@ -1134,12 +1469,32 @@ function renderLive(main) {
     addHand(Number(tai));
   });
   $('#lvHist').onclick = openHandHistory;
-  if (rp.on) {
-    $('#lvDraw').onclick = () => recordHand({ draw: true });
-    $('#lvDealer').onclick = openDealerAdjust;
+  // 豹子：按一下開啟（預設 ×2），再按一下取消
+  $('#lvBao').onclick = () => { live.ui.mult = mult > 1 ? 1 : 2; render(); };
+  main.querySelectorAll('[data-mult]').forEach(b => b.onclick = async () => {
+    let m = b.dataset.mult;
+    if (m === 'other') {
+      m = await dialog({ title: '豹子幾倍？', input: '', type: 'number', placeholder: '輸入倍數',
+        validate: v => /^\d+$/.test(v.trim()) && Number(v) >= 2 ? '' : '請輸入 2 以上的整數' });
+      if (m == null) return;
+    }
+    live.ui.mult = Number(m); render();
+  });
+  $('#lvDealer').onclick = openDealerAdjust;
+  if (ctx.track) $('#lvDraw').onclick = () => recordHand({ draw: true });
+  if (rp.track) {
+    $('#lvReseat').onclick = openReseat;
+    // 這將只打 3 圈（中發白）：打完 3 圈就算一將，下一將從東風圈開始
+    $('#lvShort').onclick = () => {
+      const h = { id: newId(), jiang3: !rp.short };
+      live.commit(x => x.hands.push(h)); render();
+      toast(h.jiang3 ? '✓ 這將打中發白（3 圈）' : '✓ 這將改回打東南西北', '復原', () => {
+        live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); }); render();
+      });
+    };
   }
   if (eh) $('#lvEditCancel').onclick = () => {
-    Object.assign(live.ui, { editId: null, winner: null, loser: undefined }); render();
+    Object.assign(live.ui, { editId: null, winner: null, loser: undefined, mult: 1, mdealer: null, mextra: null }); render();
   };
   $('#lvClear').onclick = async () => {
     const ok = await dialog({ title: '清除計分？', message: '目前這局的所有分數都會被清掉，無法復原。', okText: '清除', danger: true });
@@ -1149,9 +1504,10 @@ function renderLive(main) {
   $('#lvSettle').onclick = async () => {
     if (!d.hands.length) return notify('還不能結算', '這局還沒有記錄任何一把');
     const ok = await dialog({ title: '結束這局並結算？', okText: '結算',
-      message: `${d.hands.length} 把${rp.on ? `・約 ${rp.rounds} 圈` : ''}\n${d.players.map(p => `${p} ${sfmt(tot[p], 0)}`).join('、')}\n\n下一步確認圈數後存成戰績。` });
+      message: `${d.hands.length} 把${rp.track ? `・約 ${rp.rounds} 圈` : ''}\n${d.players.map(p => `${p} ${sfmt(tot[p], 0)}`).join('、')}\n\n下一步確認圈數後存成戰績。` });
     if (!ok) return;
-    state.prefill = { entries: d.players.map(p => ({ player: p, score: tot[p], ...rp.counts[p] })), rounds: rp.on ? rp.rounds : null };
+    state.prefill = { entries: d.players.map(p => ({ player: p, score: tot[p], ...rp.counts[p] })),
+      rounds: rp.track ? rp.rounds : null, jiang: rp.track ? rp.jiangs : null };
     location.hash = 'add';
   };
 }
@@ -1170,7 +1526,7 @@ function openHandHistory() {
         <span class="muted">#${i + 1}</span>
         <span class="hand-txt">${esc(t.main)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>
         ${r.gain ? `<strong class="pos">+${fmt(r.gain, 0)}</strong>` : ''}
-        ${r.h.adjust ? '' : `<button class="hand-edit" data-edit="${esc(r.h.id)}">編輯</button>`}
+        ${r.h.adjust || r.h.reseat || r.h.mode || r.h.jiang3 != null ? '' : `<button class="hand-edit" data-edit="${esc(r.h.id)}">編輯</button>`}
         <button class="hand-del" data-del="${esc(r.h.id)}" aria-label="刪除這把">✕</button></div>`; }).join('')
       : '<div class="muted" style="padding:12px 0">還沒有任何一把</div>';
   };
@@ -1182,8 +1538,8 @@ function openHandHistory() {
     const edit = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
     if (edit) {
       const h = live.data.hands.find(x => x.id === edit.dataset.edit); if (!h) return paint();
-      Object.assign(live.ui, h.draw ? { editId: h.id, winner: null, loser: undefined }
-        : { editId: h.id, winner: h.winner, loser: h.loser });
+      Object.assign(live.ui, h.draw ? { editId: h.id, winner: null, loser: undefined, mult: 1, mdealer: null, mextra: null }
+        : { editId: h.id, winner: h.winner, loser: h.loser, mult: h.mult || 1, mdealer: h.loser === null ? h.mdealer || '' : null, mextra: h.mextra || null });
       close();
       $('#lvInput')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (del) {
@@ -1193,7 +1549,7 @@ function openHandHistory() {
         message: handDesc(r).main + (live.data.dealer0 != null ? '\n\n之後每一把的莊家會自動重算。' : '') });
       if (!ok) { paint(); render(); return; } // 確認框開著時可能有新資料進來
       live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); });
-      if (live.ui.editId === h.id) Object.assign(live.ui, { editId: null, winner: null, loser: undefined });
+      if (live.ui.editId === h.id) Object.assign(live.ui, { editId: null, winner: null, loser: undefined, mult: 1, mdealer: null, mextra: null });
       paint(); render();
     }
   });
@@ -1204,12 +1560,15 @@ function openHandHistory() {
 }
 function addHand(tai) {
   const { winner, loser } = live.ui;
-  recordHand({ winner, loser, tai });
+  const mult = live.ui.mult > 1 ? live.ui.mult : undefined;
+  // 自己算模式的自摸，有被摸的莊家時一起存（自動算模式不會出現這個選項）
+  const { md, mx } = manualDealer();
+  recordHand({ winner, loser, tai, ...(mult ? { mult } : {}), ...(md ? { mdealer: md, mextra: mx } : {}) });
 }
 // 新增一把（或修改明細中的某一把）。fields：{ winner, loser, tai } 或 { draw: true }
 function recordHand(fields) {
   const d = live.data, { editId } = live.ui;
-  Object.assign(live.ui, { editId: null, winner: null, loser: undefined });
+  Object.assign(live.ui, { editId: null, winner: null, loser: undefined, mult: 1, mdealer: null, mextra: null });
   if (editId) {
     const idx = d.hands.findIndex(h => h.id === editId);
     if (idx < 0) return render();
@@ -1228,38 +1587,93 @@ function recordHand(fields) {
     live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); }); render();
   });
 }
-// 調整莊家：漏記流局、或一開始選錯時用。會在明細中加一筆「調整莊家」，之後照常輪莊。
-function openDealerAdjust() {
-  const d = live.data, rp = liveReplay(d);
-  let pick = rp.dealer, streak = rp.streak;
+// 換位置（打完一將）：從新的莊家開始，照輪莊順序依序點玩家。分數照舊，圈風從東風圈重新開始。
+function openReseat() {
+  const d = live.data, n = d.players.length, cur = liveReplay(d).order;
+  let picked = [];
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
   bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
-    <h3>調整莊家</h3><p class="modal-msg">漏記流局或莊家不對時使用，之後照常自動輪莊。</p>
-    <div class="pick" style="margin-top:12px">${d.players.map(p => `<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+    <h3>換位置</h3><p class="modal-msg">從<strong>新的莊家</strong>開始，照輪莊順序依序點。分數會保留，從東風圈重新開始。</p>
+    <div class="pick seat-pick" style="margin-top:12px">${cur.map(p => `<button type="button" data-p="${esc(p)}"><span class="seat-no"></span>${esc(p)}</button>`).join('')}</div>
+    <div class="muted seat-preview"></div>
+    <div class="modal-actions"><button type="button" class="m-cancel">取消</button><button type="button" class="m-ok primary">確定</button></div></div>`;
+  const paint = () => {
+    bg.querySelectorAll('[data-p]').forEach(b => {
+      const i = picked.indexOf(b.dataset.p);
+      b.classList.toggle('on', i >= 0);
+      b.querySelector('.seat-no').textContent = i < 0 ? '' : i === 0 ? '莊 ' : `${i + 1} `;
+    });
+    bg.querySelector('.seat-preview').textContent = picked.length
+      ? `順序：${picked.join(' → ')}${picked.length < n ? ' → …' : ''}` : '還沒選';
+    bg.querySelector('.m-ok').disabled = picked.length !== n;
+  };
+  const close = () => { document.removeEventListener('keydown', onKey); bg.remove(); render(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  bg.addEventListener('click', e => {
+    const p = e.target.closest('[data-p]');
+    if (e.target === bg || e.target.classList.contains('m-cancel')) close();
+    else if (p) {
+      const name = p.dataset.p;
+      picked = picked.includes(name) ? picked.filter(x => x !== name) : [...picked, name];
+      paint();
+    } else if (e.target.classList.contains('m-ok') && picked.length === n) {
+      const h = { id: newId(), reseat: true, order: picked, dealer: picked[0] };
+      close();
+      live.commit(x => x.hands.push(h)); render();
+      toast(`✓ 已換位置，莊家 ${picked[0]}`, '復原', () => {
+        live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); }); render();
+      });
+    }
+  });
+  document.addEventListener('keydown', onKey);
+  paint();
+  document.body.appendChild(bg);
+}
+// 莊家設定：漏記流局、或莊家不對時用。會在明細中加一筆「調整莊家」，之後照常輪莊。
+// 舊的「自動算」牌局可以在這裡改成自己算。舊牌局沒追蹤莊家時：在這裡選莊家開始追蹤。
+function openDealerAdjust() {
+  const d = live.data, rp = liveReplay(d), { on, track } = rp;
+  let pick = track ? rp.dealer : null, streak = track ? rp.streak : 0;
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+    <h3>莊家設定</h3><p class="modal-msg">${track
+      ? '漏記流局或莊家不對時，在這裡改，之後照常輪莊。'
+      : '選現在的莊家和連莊數，之後會自動輪莊、記圈數。'}</p>
+    <div class="pick" style="margin-top:12px">${rp.order.map(p => `<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
     <div class="stepper"><span>連莊</span><button type="button" data-s="-1" aria-label="減少">−</button>
       <strong id="dStreak"></strong><button type="button" data-s="1" aria-label="增加">＋</button></div>
-    <div class="modal-actions"><button type="button" class="m-cancel">取消</button><button type="button" class="m-ok primary">確定</button></div></div>`;
+    <div class="modal-actions"><button type="button" class="m-cancel">取消</button><button type="button" class="m-ok primary">確定</button></div>
+    ${on ? '<button type="button" class="m-mode link-btn">改成莊家台自己算</button>' : ''}</div>`;
   const paint = () => {
     bg.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === pick));
     bg.querySelector('#dStreak').textContent = streak;
+    bg.querySelector('.m-ok').disabled = !pick;
+  };
+  const push = (hs, text) => {
+    live.commit(x => x.hands.push(...hs)); render();
+    const ids = hs.map(h => h.id);
+    toast(text, '復原', () => { live.commit(x => { x.hands = x.hands.filter(y => !ids.includes(y.id)); }); render(); });
   };
   const close = () => { document.removeEventListener('keydown', onKey); bg.remove(); render(); };
   const onKey = e => { if (e.key === 'Escape') close(); };
   bg.addEventListener('click', e => {
     const p = e.target.closest('[data-p]'), s = e.target.closest('[data-s]');
+    const lian = streak ? ` 連${streak}` : '';
     if (e.target === bg || e.target.classList.contains('m-cancel')) close();
     else if (p) { pick = p.dataset.p; paint(); }
     else if (s) { streak = Math.max(0, streak + Number(s.dataset.s)); paint(); }
-    else if (e.target.classList.contains('m-ok')) {
+    else if (e.target.classList.contains('m-mode') && on) { // 只有舊的「自動算」牌局會出現
+      close();
+      const cur = liveReplay(live.data), changed = !cur.track || pick !== cur.dealer || streak !== cur.streak;
+      push([...(changed ? [{ id: newId(), adjust: true, dealer: pick, streak }] : []), { id: newId(), mode: 'manual' }],
+        '✓ 之後莊家台自己算進台數');
+    } else if (e.target.classList.contains('m-ok') && pick) {
       const cur = liveReplay(live.data);
       close();
-      if (pick === cur.dealer && streak === cur.streak) return;
-      const h = { id: newId(), adjust: true, dealer: pick, streak };
-      live.commit(x => x.hands.push(h)); render();
-      toast(`✓ 莊家改成 ${pick}${streak ? ` 連${streak}` : ''}`, '復原', () => {
-        live.commit(x => { x.hands = x.hands.filter(y => y.id !== h.id); }); render();
-      });
+      if (cur.track && pick === cur.dealer && streak === cur.streak) return;
+      push([{ id: newId(), adjust: true, dealer: pick, streak }], `✓ 莊家改成 ${pick}${lian}`);
     }
   });
   document.addEventListener('keydown', onKey);
@@ -1271,7 +1685,7 @@ function renderLiveSetup(main) {
   let prefs = {}; try { prefs = JSON.parse(store.get('mj-live-prefs')) || {}; } catch (_) {}
   main.innerHTML = `<div class="card">
     <h2>開始計分</h2>
-    <div class="muted" style="margin:-6px 0 4px">照座位順序填（輪莊的方向），再點「莊」選誰先當莊。</div>
+    <div class="muted" id="lvSeatHint" style="margin:0 0 4px"></div>
     ${SEATS.map((s, i) => `<div class="seat-row"><span>${i + 1}</span><select class="lvP" data-value=""></select>
       <button type="button" class="dealer-btn ${i === 0 ? 'on' : ''}" data-d="${i}">莊</button></div>`).join('')}
     <div class="form-grid" style="margin-top:12px">
@@ -1281,10 +1695,11 @@ function renderLiveSetup(main) {
     <div class="msg err" id="lvMsg"></div>
     <button class="primary block" id="lvStart">開始</button>
     <div class="muted" style="margin-top:8px">放槍：放槍的人付「底 + 台數 × 每台」；自摸：其他每家都付這個金額。<br>
-      莊家台（莊 1 台、每連莊多 2 台）會自動加上，輸入台數時不用算。</div>
+      莊家台請自己算進台數；系統會記莊家、連莊和圈數。</div>
   </div>`;
   bindPlayerSelects([...main.querySelectorAll('.lvP')], roster);
   let dealerRow = 0;
+  $('#lvSeatHint').textContent = '照座位順序填（輪莊的方向），再點「莊」選誰先當莊。';
   main.querySelectorAll('.dealer-btn').forEach(b => b.onclick = () => {
     dealerRow = Number(b.dataset.d);
     main.querySelectorAll('.dealer-btn').forEach(x => x.classList.toggle('on', x === b));
@@ -1298,9 +1713,9 @@ function renderLiveSetup(main) {
     if (!picks[dealerRow]) return err('標「莊」的位置還沒選玩家');
     if (!(base >= 0) || !(perTai >= 0) || base + perTai === 0) return err('請輸入正確的底和每台金額');
     store.set('mj-live-prefs', JSON.stringify({ base, perTai }));
-    live.ui = { winner: null, loser: undefined };
+    live.ui = { winner: null, loser: undefined, mult: 1, mdealer: null, mextra: null };
     const dealer0 = players.indexOf(picks[dealerRow]);
-    live.commit(d => Object.assign(d, { players, base, perTai, hands: [], dealer0 }));
+    live.commit(d => Object.assign(d, { players, base, perTai, hands: [], dealer0, selfTai: true }));
     render();
   };
 }
