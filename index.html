@@ -149,6 +149,21 @@ td a { color: var(--accent); text-decoration: none; }
   max-height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; } /* 內容比螢幕高時在框內滑動 */
 .modal h3 { margin: 0 0 6px; font-size: 18px; }
 .modal-msg { margin: 0 0 4px; color: var(--ink-2); white-space: pre-line; font-size: 14px; }
+/* 標籤／稱號說明：分組標題 + 兩欄（左標籤、右條件） */
+.help-h { grid-column: 1 / -1; margin: 10px 0 0; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.help-h:first-child { margin-top: 4px; }
+.help-h::before { content: ''; width: 4px; height: 14px; border-radius: 2px; background: var(--pos); }
+.help-h.good { color: var(--pos-text); } .help-h.bad { color: var(--neg-text); }
+.help-h.bad::before { background: var(--neg); }
+.help-list { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: start; white-space: normal; }
+.help-list .tag { cursor: default; justify-self: start; }
+.help-list > span:not(.tag) { font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.tip-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 14px; }
+.tip-head .tag { font-size: 16px; line-height: 28px; padding: 2px 12px; border-radius: 8px; font-weight: 600; cursor: default; }
+.tip-who { font-size: 16px; font-weight: 600; color: var(--ink); }
+.tip-rows { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; white-space: normal; font-size: 14px; color: var(--ink); }
+.tip-k { font-size: 12px; line-height: 21px; color: var(--ink-2); }
+.help-note { margin-top: 14px; font-size: 12px; color: var(--ink-2); white-space: normal; }
 .modal-in { width: 100%; margin-top: 12px; padding: 10px 12px; font-size: 16px; border-radius: 10px; }
 .modal-in:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .modal-err { min-height: 18px; margin-top: 6px; font-size: 13px; color: var(--danger); }
@@ -295,7 +310,7 @@ const state = {
   players: [], records: [],
   from: '', to: '', preset: 'all',
   ovSort: 'total',
-  player: '', trend: 'monthly', pPage: 1, gPage: 1,
+  player: '', trend: 'bar', pPage: 1, gPage: 1,
   editing: null,
   prefill: null, // 計分頁 → 記錄一場 的預填資料
 };
@@ -642,9 +657,10 @@ function periodTitles(games) {
   return out;
 }
 const titleHelp = () => dialog({ title: '稱號說明', okText: '知道了', cancelText: '',
-  message: [['good', false, '🔴 好稱號・整段期間'], ['good', true, '🔴 好稱號・最近 3 場'],
-    ['bad', false, '🔵 壞稱號・整段期間'], ['bad', true, '🔵 壞稱號・最近 3 場']].map(([k, rec, h]) =>
-    h + '\n' + TITLE_INFO.filter(x => x[0] === k && !!x[3] === rec).map(([, t, d]) => `${t}：${d}`).join('\n')).join('\n\n') });
+  // 「最近 3 場」那兩組，條件開頭的「最近 3 場」已經寫在標題，不重複
+  html: helpHtml([['good', false, '好稱號・整段期間'], ['good', true, '好稱號・最近 3 場'],
+    ['bad', false, '壞稱號・整段期間'], ['bad', true, '壞稱號・最近 3 場']].map(([k, rec, h]) =>
+    [k, h, TITLE_INFO.filter(x => x[0] === k && !!x[3] === rec).map(([, t, d]) => [t, rec ? d.replace(/^最近 \d+ 場/, '') : d])])) });
 
 // ======== 頁面：總覽 ========
 const SORTS = {
@@ -702,7 +718,7 @@ function renderOverview(main) {
   // 點稱號：顯示條件，以及這個人為什麼拿到
   main.querySelectorAll('[data-title]').forEach(b => b.onclick = () => {
     const k = b.dataset.title, i = k.lastIndexOf('|'), p = k.slice(0, i), t = titles.get(p)?.[Number(k.slice(i + 1))];
-    if (t) dialog({ title: `${t.tag}・${p}`, okText: '知道了', cancelText: '', message: [t.desc, t.why].filter(Boolean).join('\n\n') });
+    if (t) tagTip(t.kind, t.tag, p, t.desc, t.why);
   });
   $('#sortSel').onchange = e => { state.ovSort = e.target.value; render(); };
 }
@@ -763,10 +779,10 @@ function renderPlayer(main) {
         : '<div class="muted">這段期間還沒拿過標籤</div>'}</div>
     <div class="card"><h2>歷史對局</h2><div id="pHist"></div></div>
     <div class="card">
-      <div class="row" style="margin-bottom:12px"><h2 style="margin:0">月度趨勢</h2><span class="spacer"></span>
-        <div class="seg"><button data-trend="monthly" class="${state.trend === 'monthly' ? 'on' : ''}">每月分數</button><button data-trend="cumulative" class="${state.trend === 'cumulative' ? 'on' : ''}">累計走勢</button></div>
+      <div class="row" style="margin-bottom:12px"><h2 style="margin:0">分數走勢</h2><span class="spacer"></span>
+        <div class="seg"><button data-trend="bar" class="${state.trend === 'bar' ? 'on' : ''}">每場分數</button><button data-trend="line" class="${state.trend !== 'bar' ? 'on' : ''}">累計走勢</button></div>
       </div>
-      <div class="chart-box" style="height:260px"><canvas id="trendChart" aria-label="月度趨勢圖"></canvas></div>
+      <div class="chart-box" style="height:260px"><canvas id="trendChart" aria-label="每場累計分數走勢圖"></canvas></div>
     </div>`}`;
 
   $('#pSel').onchange = e => { location.hash = 'player/' + encodeURIComponent(e.target.value); };
@@ -774,36 +790,35 @@ function renderPlayer(main) {
   if (!s) return;
   main.querySelectorAll('[data-trend]').forEach(b => b.onclick = () => { state.trend = b.dataset.trend; render(); });
 
-  // 月度資料
-  const byMonth = new Map();
-  for (const g of [...mine].reverse()) {
-    const k = g.date.slice(0, 7), e = g.entries.find(x => x.player === p);
-    const m = byMonth.get(k) || { score: 0, games: 0, rounds: 0 };
-    m.score += e.score; m.games++; m.rounds += g.rounds; byMonth.set(k, m);
-  }
-  const months = [...byMonth.keys()].sort();
-  let acc = 0; const cum = months.map(k => (acc += byMonth.get(k).score));
-  const monthly = months.map(k => byMonth.get(k).score);
+  // 分數走勢：每打一場多一個點／一根長條（由舊到新），顏色 = 那場贏（紅）或輸（藍）
+  // 累計走勢 = 折線（到那場為止的累計）；每場分數 = 長條（那場自己的輸贏）
+  const seq = [...mine].reverse().map(g => ({ g, e: g.entries.find(x => x.player === p) }));
+  let acc = 0; const cum = seq.map(x => (acc += x.e.score));
   const base = chartBase();
-  const isM = state.trend === 'monthly';
-  const vals = isM ? monthly : cum;
+  const dot = seq.length > 40 ? 2 : seq.length > 15 ? 3 : 4; // 場數多時點小一點
+  const isBar = state.trend === 'bar';
+  const winColor = seq.map(x => x.e.score > 0 ? css('--pos') : x.e.score < 0 ? css('--neg') : css('--ink-2'));
   charts.trend = new Chart($('#trendChart'), {
-    type: isM ? 'bar' : 'line',
-    data: { labels: months, datasets: [isM ? {
-      label: '每月分數', data: vals, backgroundColor: vals.map(v => v >= 0 ? css('--pos') : css('--neg')),
-      borderRadius: 4, borderSkipped: 'start', maxBarThickness: 40,
+    type: isBar ? 'bar' : 'line',
+    // 橫軸日期縮短：同一年只寫月/日，跨年寫 年/月/日（滑過去的提示會顯示完整日期）
+    data: { labels: seq.map(x => { const [y, m, d] = x.g.date.split('-');
+      return seq[0].g.date.slice(0, 4) === seq.at(-1).g.date.slice(0, 4) ? `${+m}/${+d}` : `${y.slice(2)}/${+m}/${+d}`; }), datasets: [isBar ? {
+      label: '每場分數', data: seq.map(x => x.e.score), backgroundColor: winColor,
+      borderRadius: 2, borderSkipped: 'start', maxBarThickness: 28,
     } : {
-      label: '累計分數', data: vals, borderColor: css('--accent'), backgroundColor: css('--accent'),
-      borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, tension: 0,
+      label: '累計分數', data: cum, borderColor: css('--accent'), borderWidth: 2, tension: 0,
+      pointRadius: dot, pointHoverRadius: dot + 3, pointBorderWidth: 0, pointBackgroundColor: winColor,
     }] },
     options: { ...base,
       interaction: { mode: 'index', intersect: false },
       plugins: { ...base.plugins, tooltip: { ...base.plugins.tooltip, callbacks: {
-        label: c => `${isM ? '當月' : '累計'}：${sfmt(c.raw, 0)}`,
-        afterLabel: c => { const m = byMonth.get(months[c.dataIndex]); return `當月 ${m.games} 場・${m.rounds} 圈・每圈 ${sfmt(m.score / m.rounds)}`; },
+        title: c => `${seq[c[0].dataIndex].g.date}・第 ${c[0].dataIndex + 1} 場`,
+        label: c => isBar ? `這場：${sfmt(c.raw, 0)}` : `累計：${sfmt(c.raw, 0)}`,
+        afterLabel: c => { const { g, e } = seq[c.dataIndex];
+          return `${isBar ? `累計 ${sfmt(cum[c.dataIndex], 0)}` : `這場 ${sfmt(e.score, 0)}`}・${g.rounds} 圈・第 ${e.rank} 名`; },
       } } },
       scales: {
-        x: { grid: { display: false }, border: { color: css('--axis') } },
+        x: { grid: { display: false }, border: { color: css('--axis') }, ticks: { autoSkip: true, maxTicksLimit: 5, maxRotation: 0 } },
         y: { grid: { color: c => c.tick.value === 0 ? css('--axis') : css('--grid') }, border: { display: false } },
       } },
   });
@@ -827,18 +842,17 @@ function renderPlayer(main) {
   bindPager('p');
 
   // 點稱號／標籤：顯示條件和原因
-  const info = (title, ...lines) => dialog({ title, okText: '知道了', cancelText: '', message: lines.filter(Boolean).join('\n\n') });
   main.querySelectorAll('[data-ptitle]').forEach(b => b.onclick = () => {
-    const t = myTitles[Number(b.dataset.ptitle)]; info(`${t.tag}・${p}`, t.desc, t.why);
+    const t = myTitles[Number(b.dataset.ptitle)]; tagTip(t.kind, t.tag, p, t.desc, t.why);
   });
   main.querySelectorAll('[data-coll]').forEach(b => b.onclick = () => {
     const name = b.dataset.coll, c = coll.get(name);
-    info(`${name}・${p}`, tagDesc(name), `這段期間拿了 ${c.n} 次${c.maxTai ? `，最大的一把是 ${c.maxTai} 台` : ''}`);
+    tagTip(c.kind, name, p, tagDesc(name), `這段期間拿了 ${c.n} 次${c.maxTai ? `，最大的一把是 ${c.maxTai} 台` : ''}`);
   });
   main.querySelectorAll('[data-htag]').forEach(b => b.onclick = () => {
     const k = b.dataset.htag, i = k.lastIndexOf('|'), g = mine.find(x => String(x.id) === k.slice(0, i));
     const t = g && myTag(g)[Number(k.slice(i + 1))];
-    if (t) info(`${t.tag}・${p}`, tagDesc(t.tag), t.why);
+    if (t) tagTip(tagKind(t.tag), t.tag, p, tagDesc(t.tag), t.why);
   });
   $('#tagHelp').onclick = tagHelp;
 }
@@ -901,10 +915,21 @@ function gameTags(games) {
   }
   return out;
 }
+// 說明視窗：分組，每組左邊標籤、右邊條件，對齊排好
+// sections = [[kind, 標題, [[名稱, 條件], ...]], ...]
+// 全部放在同一個表格裡，每組的條件才會對齊在同一條線
+const helpHtml = (sections, note = '') => `<div class="help-list">${sections.filter(([, , items]) => items.length)
+  .map(([kind, head, items]) => `<div class="help-h ${kind}">${head}</div>${items.map(([t, d]) =>
+    `<span class="tag ${kind}">${t}</span><span>${d}</span>`).join('')}`).join('')}</div>` +
+  (note ? `<div class="help-note">${note}</div>` : '');
+// 點單一標籤／稱號：上面是彩色標籤＋玩家，下面「條件」「結果」兩欄對齊
+const tagTip = (kind, tag, player, desc, why) => dialog({ title: '', okText: '知道了', cancelText: '',
+  html: `<div class="tip-head"><span class="tag ${kind}">${tag}</span><span class="tip-who">${esc(player)}</span></div>` +
+    `<div class="tip-rows"><span class="tip-k">條件</span><span>${desc}</span>${why ? `<span class="tip-k">結果</span><span>${esc(why)}</span>` : ''}</div>` });
 const tagHelp = () => dialog({ title: '標籤說明', okText: '知道了', cancelText: '',
-  message: [['good', '🔴 好標籤'], ['bad', '🔵 壞標籤']].map(([k, h]) =>
-    h + '\n' + TAG_INFO.filter(x => x[0] === k).map(([, t, d]) => `${t}：${d}`).join('\n')).join('\n\n') +
-    '\n\n牌桌霸主、散財童子以外的標籤，只有從「計分」結算的場次才有。' });
+  html: helpHtml([['good', '好標籤'], ['bad', '壞標籤']].map(([k, h]) =>
+    [k, h, TAG_INFO.filter(x => x[0] === k).map(([, t, d]) => [t, d])]),
+    '牌桌霸主、散財童子以外的標籤，只有從「計分」結算的場次才有。') });
 
 // ======== 頁面：對局紀錄 ========
 function renderGames(main) {
@@ -933,8 +958,7 @@ function renderGames(main) {
   main.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => {
     const [id, i] = b.dataset.tag.split('|'), t = tags.get(id)?.[Number(i)];
     if (!t) return;
-    dialog({ title: `${t.tag}・${t.player}`, okText: '知道了', cancelText: '',
-      message: [tagDesc(t.tag), t.why].filter(Boolean).join('\n\n') });
+    tagTip(tagKind(t.tag), t.tag, t.player, tagDesc(t.tag), t.why);
   });
   main.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
     state.editing = games.find(g => g.id === b.dataset.edit); location.hash = 'add';
@@ -980,7 +1004,8 @@ function deleteGameOptimistic(g) {
 }
 // 自訂對話框：取代 prompt / confirm / alert
 // 回傳：有 input 時回傳字串、無 input 時回傳 true；取消回傳 null
-function dialog({ title, message = '', input = null, type = 'text', placeholder = '',
+// html：自己組好的內容（只給程式內建的說明用，不放使用者輸入）
+function dialog({ title, message = '', html = '', input = null, type = 'text', placeholder = '',
   okText = '確定', cancelText = '取消', danger = false, validate = null }) {
   return new Promise(resolve => {
     const bg = document.createElement('div');
@@ -992,9 +1017,10 @@ function dialog({ title, message = '', input = null, type = 'text', placeholder 
         ${cancelText ? '<button type="button" class="m-cancel"></button>' : ''}
         <button type="button" class="m-ok primary ${danger ? 'danger-fill' : ''}"></button>
       </div></div>`;
-    bg.querySelector('h3').textContent = title;
+    if (title) bg.querySelector('h3').textContent = title; else bg.querySelector('h3').remove();
     const msg = bg.querySelector('.modal-msg');
-    if (message) msg.textContent = message; else msg.remove();
+    if (html) msg.outerHTML = `<div class="modal-msg">${html}</div>`;
+    else if (message) msg.textContent = message; else msg.remove();
     bg.querySelector('.m-ok').textContent = okText;
     if (cancelText) bg.querySelector('.m-cancel').textContent = cancelText;
     const inp = bg.querySelector('.modal-in');
