@@ -174,7 +174,7 @@ button.danger-fill { background: #d32f2f; color: #fff; }
 @keyframes pop { from { opacity: 0; transform: scale(.96); } }
 .xfer { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--page); box-shadow: 0 0 0 1px var(--border); }
 .xfer-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--grid); font-size: 16px; font-variant-numeric: tabular-nums; }
-.xfer .row + .xfer-row { margin-top: 8px; }
+.row + .xfer-row { margin-top: 8px; }
 .xfer-arrow { color: var(--ink-2); }
 .live-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ls { background: var(--page); border-radius: 12px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--border); }
@@ -182,6 +182,9 @@ button.danger-fill { background: #d32f2f; color: #fff; }
 .ls-name { font-weight: 600; font-size: 16px; }
 .ls-tot { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ls-cnt { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ls-today { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--grid); font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ls-today strong { font-size: 15px; }
+.ls-today-note { font-size: 12px; margin-top: 8px; }
 .step { font-size: 14px; color: var(--ink-2); margin: 14px 0 8px; display: flex; gap: 8px; align-items: baseline; }
 .step:first-child { margin-top: 0; }
 .step .muted { font-size: 12px; }
@@ -325,6 +328,56 @@ const fmt = (n, d = 1) => (n == null || !isFinite(n)) ? '–' : Number(n).toLoca
 const sfmt = (n, d = 1) => (n == null || !isFinite(n)) ? '–' : (n > 0 ? '+' : '') + fmt(n, d);
 const pct = n => (n == null || !isFinite(n)) ? '–' : Math.round(n * 100) + '%';
 const cls = n => n > 0 ? 'pos' : n < 0 ? 'neg' : '';
+// 牌局日：凌晨 6 點前算前一天（打過半夜還是算同一晚）
+const playDay = () => ymd(new Date(Date.now() - 6 * 3600e3));
+// 今日（同一牌局日）已存的每一將，各玩家加總。
+// 按過「歸零」：當時已存的將不算（記在計分同步資料裡，所有手機一致；換日後自動失效）
+function todayTotals() {
+  const day = playDay(), tot = new Map(), ids = new Set();
+  const rs = live.data.todayReset, skip = new Set(rs && rs.day === day ? rs.ids : []);
+  for (const r of state.records) if (r.date === day && !skip.has(r.game_id)) {
+    ids.add(r.game_id); tot.set(r.player, (tot.get(r.player) || 0) + Number(r.score));
+  }
+  return { day, games: ids.size, tot, reset: skip.size > 0 };
+}
+function todayHtml(t, box = 'xfer') {
+  if (!t.games && !t.reset) return '';
+  const rows = [...t.tot].sort((a, b) => b[1] - a[1]);
+  return `<div class="${box}"><div class="row"><strong>今日累計</strong>
+      <span class="muted">${t.reset ? '歸零後' : ''}已存 ${t.games} 將</span><span class="spacer"></span>
+      ${t.reset ? '<button type="button" data-tundo>取消歸零</button>' : '<button type="button" data-treset>歸零</button>'}</div>
+    ${t.games ? '' : '<div class="muted" style="margin-top:8px">已歸零，之後存的將才會算進來。</div>'}
+    ${rows.map(([p, v]) => `<div class="xfer-row"><span>${esc(p)}</span><span class="spacer"></span>
+      <strong class="${cls(v)}">${sfmt(v, 2)}</strong></div>`).join('')}</div>`;
+}
+// 把今日累計畫進容器（data-today = 外框樣式），並綁定歸零按鈕
+function paintToday(el) {
+  if (!el) return;
+  el.innerHTML = todayHtml(todayTotals(), el.dataset.today || 'xfer');
+  bindTodayBtns(el, () => paintToday(el));
+}
+function bindTodayBtns(root, after) {
+  root.querySelector('[data-treset]')?.addEventListener('click', () => todayReset(false, after));
+  root.querySelector('[data-tundo]')?.addEventListener('click', () => todayReset(true, after));
+}
+async function todayReset(undo, after) {
+  const ok = await dialog(undo
+    ? { title: '取消歸零？', message: '今天稍早存的將會重新算進今日累計。', okText: '取消歸零' }
+    : { title: '今日累計歸零？', message: '已存的將不會被刪除，只是不再算進今日累計，之後存的將才會重新累計。\n\n所有手機會一起歸零；隔天早上 6 點會自動換成新的一天。', okText: '歸零' });
+  if (!ok) return;
+  const day = playDay();
+  live.commit(d => { d.todayReset = undo ? null : { day, ids: [...new Set(state.records.filter(r => r.date === day).map(r => r.game_id))] }; });
+  after();
+}
+// 自動：過了早上 6 點（換牌局日）就更新畫面上的今日累計，不用等手動操作
+let shownDay = playDay();
+function checkDayChange() {
+  const d = playDay(); if (d === shownDay) return; shownDay = d;
+  if (route().tab === 'live' && live.data.players.length) liveRefresh();
+  document.querySelectorAll('[data-today]').forEach(paintToday);
+}
+setInterval(checkDayChange, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDayChange(); });
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
@@ -1116,7 +1169,7 @@ function renderAdd(main) {
     <h2>${ed ? '修改對局' : pf ? '結算存成戰績' : '記錄一場'}</h2>
     ${pf ? '<div class="muted" style="margin:-6px 0 12px">分數已從計分頁帶入，請確認<strong>圈數</strong>後送出。胡、自摸、放槍次數會一起存。送出後計分會自動清除。</div>' : ''}
     <div class="form-grid">
-      <label>日期<input type="date" id="fDate" value="${ed ? ed.date : ymd(new Date())}"></label>
+      <label>日期<input type="date" id="fDate" value="${ed ? ed.date : playDay()}"></label>
       <label>圈數<input type="number" id="fRounds" min="1" step="1" inputmode="numeric" value="${ed ? ed.rounds : pf && pf.rounds ? pf.rounds : 4}"></label>
     </div>
     <div id="entries">${entries.map((e, i) => `<div class="entry">
@@ -1132,6 +1185,7 @@ function renderAdd(main) {
     </div>
     <div class="msg" id="fMsg"></div>
     <div class="xfer" id="fXfer" hidden></div>
+    <div id="fToday" data-today="xfer" hidden></div>
     <div class="muted" style="margin-top:8px">分數總和必須為 0</div>
   </div>`;
 
@@ -1193,6 +1247,7 @@ function renderAdd(main) {
       if (!ed) {
         render(); msg(pf ? '已儲存！計分已清除' : '已儲存！可以繼續記錄下一場');
         showTransfers(saved, date, '剛剛那場的轉帳方式'); // 保留顯示，直到開始輸入下一場
+        if (pf) { $('#fToday').hidden = false; paintToday($('#fToday')); } // 從計分結算：順便顯示今日累計
       }
     } catch (err) {
       msg('儲存失敗：' + err.message, true); btn.disabled = false;
@@ -1428,7 +1483,7 @@ function liveRefresh() {
   if (loser && !ps.includes(loser)) live.ui.loser = undefined;
   render();
 }
-function liveClear() { live.ui = { winner: null, loser: undefined, mult: 1, mdealer: null, mextra: null }; live.commit(d => Object.assign(d, emptyLive(), { updatedAt: d.updatedAt })); }
+function liveClear() { live.ui = { winner: null, loser: undefined, mult: 1, mdealer: null, mextra: null }; live.commit(d => Object.assign(d, emptyLive(), { updatedAt: d.updatedAt, todayReset: d.todayReset })); }
 setInterval(() => { if (route().tab === 'live' && !document.hidden) live.pull(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && route().tab === 'live') live.pull(); });
 
@@ -1450,6 +1505,7 @@ function renderLive(main) {
   const d = live.data;
   if (!d.players.length) return renderLiveSetup(main);
   const rp = liveReplay(d), tot = rp.totals, ui = live.ui, n = d.players.length;
+  const today = todayTotals(); // 今日已存的將 + 這一將
   const seats = rp.order; // 依目前座位順序排列
   const others = ui.winner ? seats.filter(p => p !== ui.winner) : seats.slice(0, n - 1);
   const pickedLoser = ui.loser !== undefined;
@@ -1475,7 +1531,11 @@ function renderLive(main) {
       <div class="live-scores">${seats.map(p => `<div class="ls ${rp.track && p === rp.dealer ? 'dealer' : ''}">
         <div class="ls-name">${esc(p)}${rp.track && p === rp.dealer ? `<span class="badge">莊${rp.streak ? ` 連${rp.streak}` : ''}</span>` : ''}</div>
         <div class="ls-tot ${cls(tot[p])}">${sfmt(tot[p], 0)}</div>
-        <div class="ls-cnt">${cntText(rp.counts[p])}</div></div>`).join('')}</div>
+        <div class="ls-cnt">${cntText(rp.counts[p])}</div>
+        ${today.games ? (v => `<div class="ls-today">今日 <strong class="${cls(v)}">${sfmt(v, 2)}</strong></div>`)((today.tot.get(p) || 0) + tot[p]) : ''}</div>`).join('')}</div>
+      ${today.games || today.reset ? `<div class="row ls-today-note"><span class="muted">${today.games
+        ? `今日＝${today.reset ? '歸零後' : ''}已存 ${today.games} 將＋這將` : '今日累計已歸零'}</span><span class="spacer"></span>
+        ${today.reset ? '<button type="button" data-tundo>取消歸零</button>' : '<button type="button" data-treset>歸零</button>'}</div>` : ''}
       ${rp.track ? `<div class="dealer-row"><div>${rp.jiangNo > 1 ? `第 ${rp.jiangNo} 將・` : ''}${rp.wind}・莊 <strong>${esc(rp.dealer)}</strong>${rp.streak ? ` 連${rp.streak}` : ''}${rp.on ? '<small class="muted self-tai">自動加莊家台</small>' : ''}</div>
         <div class="dealer-btns"><button id="lvReseat">換位置</button><button id="lvDealer">莊家設定</button><button id="lvShort" class="${rp.short ? 'on' : ''}" ${!rp.short && rp.roundIdx >= 3 ? 'disabled' : ''}>${rp.short ? '✓ ' : ''}中發白</button></div></div>`
       : `<div class="row dealer-row"><span class="muted">莊家台自己算進台數</span>
@@ -1514,6 +1574,7 @@ function renderLive(main) {
         <button id="lvSettle">結算</button></div>
     </div>`;
   live.setStatus(live.status);
+  bindTodayBtns(main, render);
 
   main.querySelectorAll('[data-win]').forEach(b => b.onclick = () => {
     const w = b.dataset.win;
@@ -1772,7 +1833,9 @@ function renderLiveSetup(main) {
     <button class="primary block" id="lvStart">開始</button>
     <div class="muted" style="margin-top:8px">放槍：放槍的人付「底 + 台數 × 每台」；自摸：其他每家都付這個金額。<br>
       莊家台請自己算進台數；系統會記莊家、連莊和圈數。</div>
-  </div>`;
+  </div>
+  <div data-today="card"></div>`;
+  paintToday(main.querySelector('[data-today]'));
   bindPlayerSelects([...main.querySelectorAll('.lvP')], roster);
   let dealerRow = 0;
   $('#lvSeatHint').textContent = '照座位順序填（輪莊的方向），再點「莊」選誰先當莊。';
