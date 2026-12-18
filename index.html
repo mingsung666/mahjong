@@ -108,6 +108,8 @@ td a { color: var(--accent); text-decoration: none; }
 .pager { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 12px; }
 .game { padding: 10px 0; border-bottom: 1px solid var(--grid); }
 .game:last-child { border-bottom: 0; }
+.game > .row:first-child { flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
+.game > .row:first-child button { padding: 6px 10px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .chip .cnt { margin-left: 6px; font-size: 12px; color: var(--ink-2); }
@@ -212,6 +214,10 @@ button.block { display: block; width: 100%; padding: 12px; font-size: 16px; bord
 .hist-list .hand:first-child { border-top: 0; }
 .hist-list .hand-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-list .hand-del { padding: 4px 4px; }
+.gd .hist-list .hand-txt { white-space: normal; }
+.gd .hand.mark { color: var(--ink-2); font-size: 14px; }
+.gd-head { font-size: 13px; margin: -4px 0 6px; }
+.gd-warn { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: var(--page); box-shadow: 0 0 0 1px var(--border); color: var(--ink); }
 .seat-row { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; }
 .seat-row select { width: 100%; }
 .dealer-btn { padding: 8px 12px; border-radius: 10px; color: var(--ink-2); }
@@ -316,6 +322,7 @@ const state = {
   player: '', trend: 'bar', pPage: 1, gPage: 1,
   editing: null,
   prefill: null, // 計分頁 → 記錄一場 的預填資料
+  detailIds: new Set(), // 有逐把明細的場次
 };
 const charts = {};
 
@@ -404,6 +411,14 @@ const api = {
     if (!j.ok) throw new Error(j.error);
     return j;
   },
+  // 某一場的逐把明細（從「計分」結算的場次才有）
+  async getDetail(id) {
+    if (!API_URL) { await new Promise(r => setTimeout(r, 300)); return demo.load().details?.[id] || null; }
+    const r = await fetch(API_URL + '?action=detail&id=' + encodeURIComponent(id));
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    return j.detail;
+  },
   // 計分中的牌局
   async getLive() {
     if (!API_URL) { await new Promise(r => setTimeout(r, 300)); try { return JSON.parse(store.get('mj-demo-live')); } catch (_) { return null; } }
@@ -447,7 +462,7 @@ const demo = {
     return (this.data = { players, records });
   },
   save() { store.set('mj-demo', JSON.stringify(this.data)); },
-  async list() { const d = this.load(); return { ok: true, players: [...d.players], records: d.records.map(r => ({ ...r })) }; },
+  async list() { const d = this.load(); return { ok: true, players: [...d.players], records: d.records.map(r => ({ ...r })), detailIds: Object.keys(d.details || {}) }; },
   async post(b) {
     const d = this.load();
     if (b.action === 'renamePlayer') {
@@ -458,6 +473,9 @@ const demo = {
         if (d.records.some(r => r.player === b.to && ids.has(r.game_id))) throw new Error(`「${b.from}」和「${b.to}」曾同桌，無法合併`);
       }
       d.records.forEach(r => { if (r.player === b.from) r.player = b.to; });
+      const swap = v => Array.isArray(v) ? v.map(swap) : v && typeof v === 'object'
+        ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v === b.from ? b.to : v;
+      if (d.details) d.details = swap(d.details);
       d.players = exists ? d.players.filter(p => p !== b.from) : d.players.map(p => p === b.from ? b.to : p);
       if (!d.players.includes(b.to)) d.players.push(b.to);
       this.save(); return { ok: true };
@@ -466,6 +484,7 @@ const demo = {
     if (b.action === 'deleteGame' || b.action === 'updateGame') d.records = d.records.filter(r => r.game_id !== b.game_id);
     if (b.action === 'addGame' || b.action === 'updateGame') {
       const id = b.game_id || 'demo-' + Date.now();
+      if (b.detail && b.action === 'addGame') (d.details ||= {})[id] = JSON.parse(JSON.stringify(b.detail));
       b.entries.forEach(e => {
         if (!d.players.includes(e.player)) d.players.push(e.player);
         const c = k => (e[k] == null || e[k] === '' ? null : Number(e[k]));
@@ -996,7 +1015,7 @@ function renderGames(main) {
     <span class="spacer"></span><button class="tag-help" id="tagHelp">標籤說明</button></div>
     ${rows.map(g => `<div class="game">
       <div class="row"><strong>${g.date}</strong><span class="muted">${g.rounds} 圈</span><span class="spacer"></span>
-        <button data-edit="${esc(g.id)}">修改</button><button class="danger" data-del="${esc(g.id)}">刪除</button></div>
+        ${state.detailIds.has(g.id) ? `<button data-detail="${esc(g.id)}">明細</button>` : ''}<button data-edit="${esc(g.id)}">修改</button><button class="danger" data-del="${esc(g.id)}">刪除</button></div>
       <div class="chips">${g.entries.map(e => `<span class="chip">${esc(e.player)} <span class="${cls(e.score)}">${sfmt(e.score, 0)}</span>${fullCnt(e) ? `<small class="cnt">${fullCnt(e)}</small>` : ''}</span>`).join('')}</div>
       ${(tags.get(g.id) || []).length ? `<div class="tags">${g.entries.map(e => {
         const ts = tags.get(g.id).filter(t => t.player === e.player);
@@ -1013,6 +1032,7 @@ function renderGames(main) {
     if (!t) return;
     tagTip(tagKind(t.tag), t.tag, t.player, tagDesc(t.tag), t.why);
   });
+  main.querySelectorAll('[data-detail]').forEach(b => b.onclick = () => openGameDetail(games.find(g => g.id === b.dataset.detail)));
   main.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
     state.editing = games.find(g => g.id === b.dataset.edit); location.hash = 'add';
   });
@@ -1239,6 +1259,7 @@ function renderAdd(main) {
       await api.post({
         action: ed ? 'updateGame' : 'addGame', game_id: ed ? ed.id : undefined,
         date, rounds, entries: saved, jiang: (ed ? ed.jiang : pf ? pf.jiang : null) ?? '',
+        ...(pf && pf.detail ? { detail: pf.detail } : {}),
       });
       state.editing = null;
       if (pf) { state.prefill = null; liveClear(); } // 存成戰績後清除計分
@@ -1644,7 +1665,8 @@ function renderLive(main) {
       message: `${d.hands.length} 把${rp.track ? `・約 ${rp.rounds} 圈` : ''}\n${d.players.map(p => `${p} ${sfmt(tot[p], 0)}`).join('、')}\n\n下一步確認圈數後存成戰績。` });
     if (!ok) return;
     state.prefill = { entries: d.players.map(p => ({ player: p, score: tot[p], ...rp.counts[p] })),
-      rounds: rp.track ? rp.rounds : null, jiang: rp.track ? rp.jiangs : null };
+      rounds: rp.track ? rp.rounds : null, jiang: rp.track ? rp.jiangs : null,
+      detail: (({ players, base, perTai, hands, dealer0, selfTai }) => JSON.parse(JSON.stringify({ players, base, perTai, hands, dealer0, selfTai })))(d) };
     location.hash = 'add';
   };
 }
@@ -1694,6 +1716,46 @@ function openHandHistory() {
   paint();
   document.body.appendChild(bg);
   histModal = { bg, paint };
+}
+// 對局紀錄：某一場的逐把明細（唯讀，是從「計分」結算時存下來的）
+const detailCache = new Map();
+async function openGameDetail(g) {
+  if (!g) return;
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal hist gd" role="dialog" aria-modal="true">
+    <h3>明細</h3><div class="muted gd-head">${esc(g.date)}</div>
+    <div class="hist-list"><div class="muted" style="padding:12px 0">載入中…</div></div>
+    <div class="modal-actions"><button type="button" class="m-ok primary">關閉</button></div></div>`;
+  const list = bg.querySelector('.hist-list');
+  const close = () => { document.removeEventListener('keydown', onKey); bg.remove(); };
+  const onKey = e => { if (e.key === 'Escape' && [...document.querySelectorAll('.modal-bg')].pop() === bg) close(); };
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.classList.contains('m-ok')) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(bg);
+  bg.querySelector('.m-ok').focus({ preventScroll: true });
+
+  let d = detailCache.get(g.id);
+  try { if (!d) { d = await api.getDetail(g.id); if (d) detailCache.set(g.id, d); } }
+  catch (err) { list.innerHTML = `<div class="msg err" style="padding:12px 0">讀取失敗：${esc(err.message)}</div>`; return; }
+  if (!bg.isConnected) return;
+  if (!d || !Array.isArray(d.hands)) { list.innerHTML = '<div class="muted" style="padding:12px 0">找不到這場的明細</div>'; return; }
+
+  const rp = liveReplay(d), isMark = h => h.adjust || h.reseat || h.mode || h.jiang3 != null;
+  const n = rp.rows.filter(r => !isMark(r.h)).length;
+  // 結算後在「修改」改過分數或玩家：明細和目前的分數對不起來
+  const edited = g.entries.length !== d.players.length
+    || g.entries.some(e => !(Math.abs((rp.totals[e.player] ?? NaN) - e.score) < 1e-9));
+  bg.querySelector('h3').textContent = `明細（${n} 把）`;
+  bg.querySelector('.gd-head').innerHTML = `${esc(g.date)}・底 ${fmt(d.base, 0)}・每台 ${fmt(d.perTai, 0)}`
+    + (edited ? '<div class="gd-warn">這場的分數結算後有修改過，下面是結算當時的明細。</div>' : '');
+  let no = 0;
+  list.innerHTML = rp.rows.length ? rp.rows.map(r => {
+    const t = handDesc(r), mark = isMark(r.h);
+    return `<div class="hand ${mark ? 'mark' : ''}"><span class="muted">${mark ? '・' : `#${++no}`}</span>
+      <span class="hand-txt">${esc(t.main)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>
+      ${r.gain ? `<strong class="pos">+${fmt(r.gain, 0)}</strong>` : ''}</div>`;
+  }).join('') : '<div class="muted" style="padding:12px 0">這場沒有記錄任何一把</div>';
 }
 function addHand(tai) {
   const { winner, loser } = live.ui;
@@ -1910,6 +1972,7 @@ updateThemeBtn();
 async function reload() {
   const d = await api.list();
   state.players = d.players; state.records = d.records;
+  state.detailIds = new Set(d.detailIds || []);
 }
 (async () => {
   $('#demoBadge').hidden = !!API_URL;
