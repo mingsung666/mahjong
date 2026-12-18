@@ -108,8 +108,11 @@ td a { color: var(--accent); text-decoration: none; }
 .pager { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 12px; }
 .game { padding: 10px 0; border-bottom: 1px solid var(--grid); }
 .game:last-child { border-bottom: 0; }
-.game > .row:first-child { flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
-.game > .row:first-child button { padding: 6px 10px; }
+/* 對局標題列：按鈕縮小、整組靠右；真的太窄時整組換到下一行，不會超出畫面 */
+.g-head { gap: 6px; }
+.g-head strong, .g-head .muted { white-space: nowrap; }
+.g-btns { display: flex; gap: 4px; margin-left: auto; }
+.g-btns button { padding: 4px 8px; font-size: 14px; white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .chip .cnt { margin-left: 6px; font-size: 12px; color: var(--ink-2); }
@@ -1014,8 +1017,8 @@ function renderGames(main) {
   main.innerHTML = `<div class="card"><div class="row" style="margin-bottom:4px"><h2 style="margin:0">對局紀錄</h2>
     <span class="spacer"></span><button class="tag-help" id="tagHelp">標籤說明</button></div>
     ${rows.map(g => `<div class="game">
-      <div class="row"><strong>${g.date}</strong><span class="muted">${g.rounds} 圈</span><span class="spacer"></span>
-        ${state.detailIds.has(g.id) ? `<button data-detail="${esc(g.id)}">明細</button>` : ''}<button data-edit="${esc(g.id)}">修改</button><button class="danger" data-del="${esc(g.id)}">刪除</button></div>
+      <div class="row g-head"><strong>${g.date}</strong><span class="muted">${g.rounds} 圈</span>
+        <span class="g-btns">${state.detailIds.has(g.id) ? `<button data-detail="${esc(g.id)}">明細</button>` : ''}<button data-edit="${esc(g.id)}">修改</button><button class="danger" data-del="${esc(g.id)}">刪除</button></span></div>
       <div class="chips">${g.entries.map(e => `<span class="chip">${esc(e.player)} <span class="${cls(e.score)}">${sfmt(e.score, 0)}</span>${fullCnt(e) ? `<small class="cnt">${fullCnt(e)}</small>` : ''}</span>`).join('')}</div>
       ${(tags.get(g.id) || []).length ? `<div class="tags">${g.entries.map(e => {
         const ts = tags.get(g.id).filter(t => t.player === e.player);
