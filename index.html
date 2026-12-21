@@ -180,6 +180,7 @@ button.danger-fill { background: #d32f2f; color: #fff; }
 .xfer { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--page); box-shadow: 0 0 0 1px var(--border); }
 .xfer-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--grid); font-size: 16px; font-variant-numeric: tabular-nums; }
 .row + .xfer-row { margin-top: 8px; }
+.today-xfer { margin-top: 14px; padding-top: 12px; border-top: 2px solid var(--grid); }
 .xfer-arrow { color: var(--ink-2); }
 .live-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ls { background: var(--page); border-radius: 12px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--border); }
@@ -358,7 +359,27 @@ function todayHtml(t, box = 'xfer') {
       ${t.reset ? '<button type="button" data-tundo>取消歸零</button>' : '<button type="button" data-treset>歸零</button>'}</div>
     ${t.games ? '' : '<div class="muted" style="margin-top:8px">已歸零，之後存的將才會算進來。</div>'}
     ${rows.map(([p, v]) => `<div class="xfer-row"><span>${esc(p)}</span><span class="spacer"></span>
-      <strong class="${cls(v)}">${sfmt(v, 2)}</strong></div>`).join('')}</div>`;
+      <strong class="${cls(v)}">${sfmt(v, 2)}</strong></div>`).join('')}
+    ${todayXferHtml(t)}</div>`;
+}
+// 今日轉帳：用今日累計算最少筆數的轉帳（打完一整晚一次結清）
+function todayXfers(t) { return minTransfers([...t.tot].map(([player, score]) => ({ player, score }))); }
+function todayXferHtml(t) {
+  const list = todayXfers(t);
+  if (!list.length) return '';
+  return `<div class="today-xfer"><div class="row"><strong>今日轉帳</strong><span class="muted">最少 ${list.length} 筆</span>
+      <span class="spacer"></span><button type="button" data-tcopy>複製</button></div>
+    ${list.map(x => `<div class="xfer-row"><span>${esc(x.from)}</span><span class="xfer-arrow">→</span>
+      <span>${esc(x.to)}</span><span class="spacer"></span><strong>${fmt(x.amount, 2)}</strong></div>`).join('')}</div>`;
+}
+// 複製文字（不支援 clipboard API 的瀏覽器用舊方法）；成功後按鈕顯示「已複製 ✓」
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (_) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+    ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove();
+  }
+  if (btn) btn.textContent = '已複製 ✓';
 }
 // 把今日累計畫進容器（data-today = 外框樣式），並綁定歸零按鈕
 function paintToday(el) {
@@ -369,6 +390,10 @@ function paintToday(el) {
 function bindTodayBtns(root, after) {
   root.querySelector('[data-treset]')?.addEventListener('click', () => todayReset(false, after));
   root.querySelector('[data-tundo]')?.addEventListener('click', () => todayReset(true, after));
+  root.querySelector('[data-tcopy]')?.addEventListener('click', e => {
+    const t = todayTotals(), [, m, d] = t.day.split('-').map(Number);
+    copyText(`${m}/${d} 麻將今日結算\n` + todayXfers(t).map(x => `${x.from} → ${x.to}  ${fmt(x.amount, 2)}`).join('\n'), e.currentTarget);
+  });
 }
 async function todayReset(undo, after) {
   const ok = await dialog(undo
@@ -1312,14 +1337,7 @@ function showTransfers(entries, date, title = '轉帳方式') {
       <span class="spacer"></span><button type="button" id="xCopy">複製</button></div>
     ${list.map(t => `<div class="xfer-row"><span>${esc(t.from)}</span><span class="xfer-arrow">→</span>
       <span>${esc(t.to)}</span><span class="spacer"></span><strong>${fmt(t.amount, 2)}</strong></div>`).join('')}`;
-  $('#xCopy').onclick = async () => {
-    try { await navigator.clipboard.writeText(text); }
-    catch (_) {
-      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
-      ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove();
-    }
-    $('#xCopy').textContent = '已複製 ✓';
-  };
+  $('#xCopy').onclick = () => copyText(text, $('#xCopy'));
 }
 
 // ======== 計分：同步 ========
