@@ -160,12 +160,18 @@ td a { color: var(--accent); text-decoration: none; }
 .help-h::before { content: ''; width: 4px; height: 14px; border-radius: 2px; background: var(--pos); }
 .help-h.good { color: var(--pos-text); } .help-h.bad { color: var(--neg-text); }
 .help-h.bad::before { background: var(--neg); }
+/* 專屬稱號：金色，跟好（紅）／壞（藍）區分 */
+.tag.fixed { background: color-mix(in srgb, #f5b301 22%, transparent); color: #9a6a00; box-shadow: 0 0 0 1px color-mix(in srgb, #f5b301 55%, transparent); }
+:root[data-theme="dark"] .tag.fixed { color: #ffd54f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.fixed { color: #ffd54f; } }
+.help-h.fixed { color: #b07d00; } .help-h.fixed::before { background: #f5b301; }
 .help-list { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: start; white-space: normal; }
 .help-list .tag { cursor: default; justify-self: start; }
 .help-list > span:not(.tag) { font-size: 13px; line-height: 20px; color: var(--ink-2); }
 .tip-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 14px; }
 .tip-head .tag { font-size: 16px; line-height: 28px; padding: 2px 12px; border-radius: 8px; font-weight: 600; cursor: default; }
 .tip-who { font-size: 16px; font-weight: 600; color: var(--ink); }
+.tip-note { white-space: normal; font-size: 15px; color: var(--ink); line-height: 1.6; }
 .tip-rows { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; white-space: normal; font-size: 14px; color: var(--ink); }
 .tip-k { font-size: 12px; line-height: 21px; color: var(--ink-2); }
 .help-note { margin-top: 14px; font-size: 12px; color: var(--ink-2); white-space: normal; }
@@ -327,6 +333,7 @@ const state = {
   editing: null,
   prefill: null, // 計分頁 → 記錄一場 的預填資料
   detailIds: new Set(), // 有逐把明細的場次
+  fixedTitles: {},      // 專屬稱號（試算表 Players 手動填）：{ 名字: { titles, note } }
 };
 const charts = {};
 
@@ -490,7 +497,7 @@ const demo = {
     return (this.data = { players, records });
   },
   save() { store.set('mj-demo', JSON.stringify(this.data)); },
-  async list() { const d = this.load(); return { ok: true, players: [...d.players], records: d.records.map(r => ({ ...r })), detailIds: Object.keys(d.details || {}) }; },
+  async list() { const d = this.load(); return { ok: true, players: [...d.players], records: d.records.map(r => ({ ...r })), detailIds: Object.keys(d.details || {}), playerTitles: JSON.parse(JSON.stringify(d.playerTitles || {})) }; },
   async post(b) {
     const d = this.load();
     if (b.action === 'renamePlayer') {
@@ -504,6 +511,12 @@ const demo = {
       const swap = v => Array.isArray(v) ? v.map(swap) : v && typeof v === 'object'
         ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v === b.from ? b.to : v;
       if (d.details) d.details = swap(d.details);
+      const pt = d.playerTitles || {};          // 專屬稱號跟著人（合併時併在一起）
+      if (pt[b.from]) {
+        const f = pt[b.from], t = pt[b.to];
+        pt[b.to] = t ? { titles: [...new Set([...t.titles, ...f.titles])], note: [t.note, f.note].filter(Boolean).join('；') } : f;
+        delete pt[b.from];
+      }
       d.players = exists ? d.players.filter(p => p !== b.from) : d.players.map(p => p === b.from ? b.to : p);
       if (!d.players.includes(b.to)) d.players.push(b.to);
       this.save(); return { ok: true };
@@ -754,13 +767,24 @@ function periodTitles(games) {
   // 照 TITLE_INFO 的順序（好的在前）
   const idx = t => TITLE_INFO.findIndex(x => x[1] === t.tag);
   for (const list of out.values()) list.sort((a, b) => idx(a) - idx(b));
+  // 專屬稱號（試算表手動填）：不看期間，只要這段期間有出場就排在最前面
+  for (const [name, f] of Object.entries(state.fixedTitles)) {
+    if (!P.has(name)) continue;
+    const mine = f.titles.map(t => ({ kind: 'fixed', tag: esc(t), desc: FIXED_DESC, why: f.note || '' }));
+    out.set(name, [...mine, ...(out.get(name) || [])]);
+  }
   return out;
 }
+const FIXED_DESC = '專屬稱號，不看期間、改名也會跟著。';
 const titleHelp = () => dialog({ title: '稱號說明', okText: '知道了', cancelText: '',
   // 「最近 3 場」那兩組，條件開頭的「最近 3 場」已經寫在標題，不重複
-  html: helpHtml([['good', false, '好稱號・整段期間'], ['good', true, '好稱號・最近 3 場'],
+  html: helpHtml([
+    ...[['good', false, '好稱號・整段期間'], ['good', true, '好稱號・最近 3 場'],
     ['bad', false, '壞稱號・整段期間'], ['bad', true, '壞稱號・最近 3 場']].map(([k, rec, h]) =>
-    [k, h, TITLE_INFO.filter(x => x[0] === k && !!x[3] === rec).map(([, t, d]) => [t, rec ? d.replace(/^最近 \d+ 場/, '') : d])])) });
+    [k, h, TITLE_INFO.filter(x => x[0] === k && !!x[3] === rec).map(([, t, d]) => [t, rec ? d.replace(/^最近 \d+ 場/, '') : d])]),
+    // 專屬稱號（試算表手動填）：放最下面，列出誰有哪個
+    ['fixed', '專屬稱號', Object.entries(state.fixedTitles).flatMap(([name, f]) =>
+      f.titles.map(t => [esc(t), esc(name + (f.note ? `：${f.note}` : ''))]))]]) });
 
 // ======== 頁面：總覽 ========
 const SORTS = {
@@ -1025,7 +1049,9 @@ const helpHtml = (sections, note = '') => `<div class="help-list">${sections.fil
 // 點單一標籤／稱號：上面是彩色標籤＋玩家，下面「條件」「結果」兩欄對齊
 const tagTip = (kind, tag, player, desc, why) => dialog({ title: '', okText: '知道了', cancelText: '',
   html: `<div class="tip-head"><span class="tag ${kind}">${tag}</span><span class="tip-who">${esc(player)}</span></div>` +
-    `<div class="tip-rows"><span class="tip-k">條件</span><span>${desc}</span>${why ? `<span class="tip-k">結果</span><span>${esc(why)}</span>` : ''}</div>` });
+    (kind === 'fixed' // 專屬稱號：只顯示由來那句話，不加標題
+      ? (why ? `<div class="tip-note">${esc(why)}</div>` : '')
+      : `<div class="tip-rows"><span class="tip-k">條件</span><span>${desc}</span>${why ? `<span class="tip-k">結果</span><span>${esc(why)}</span>` : ''}</div>`) });
 const tagHelp = () => dialog({ title: '標籤說明', okText: '知道了', cancelText: '',
   html: helpHtml([['good', '好標籤'], ['bad', '壞標籤']].map(([k, h]) =>
     [k, h, TAG_INFO.filter(x => x[0] === k).map(([, t, d]) => [t, d])]),
@@ -1994,6 +2020,7 @@ async function reload() {
   const d = await api.list();
   state.players = d.players; state.records = d.records;
   state.detailIds = new Set(d.detailIds || []);
+  state.fixedTitles = d.playerTitles || {};
 }
 (async () => {
   $('#demoBadge').hidden = !!API_URL;
