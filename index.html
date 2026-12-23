@@ -161,10 +161,12 @@ td a { color: var(--accent); text-decoration: none; }
 .help-h.good { color: var(--pos-text); } .help-h.bad { color: var(--neg-text); }
 .help-h.bad::before { background: var(--neg); }
 /* 專屬稱號：金色，跟好（紅）／壞（藍）區分 */
-.tag.fixed { background: color-mix(in srgb, #f5b301 22%, transparent); color: #9a6a00; box-shadow: 0 0 0 1px color-mix(in srgb, #f5b301 55%, transparent); }
-:root[data-theme="dark"] .tag.fixed { color: #ffd54f; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.fixed { color: #ffd54f; } }
-.help-h.fixed { color: #b07d00; } .help-h.fixed::before { background: #f5b301; }
+/* 專屬稱號：靜態彩虹漸層 */
+.tag.fixed { color: #fff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  background: linear-gradient(90deg, #f0444f, #f08a1c, #d9a400, #24a866, #2f8fe0, #8a5be8); }
+.help-h.fixed { background: linear-gradient(90deg, #ff5f6d, #ffa53b, #3ccf8e, #3fa9f5, #8e6cf0);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.help-h.fixed::before { background: linear-gradient(#ff5f6d, #f7d038, #3ccf8e, #3fa9f5, #8e6cf0); }
 .help-list { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: start; white-space: normal; }
 .help-list .tag { cursor: default; justify-self: start; }
 .help-list > span:not(.tag) { font-size: 13px; line-height: 20px; color: var(--ink-2); }
